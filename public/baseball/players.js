@@ -67,6 +67,39 @@ const SEED_PLAYERS = 'bat:Russell Martinn:U|bat:Brett Lawry:C|bat:Corey Koskey:C
 SEED_PLAYERS.split('|').forEach(r => { const [k, name, tier] = r.split(':'); if (!WHO[name]) { DB[k][tier].push(name); WHO[name] = { kind: k, tier }; } });
 /* More players, each tagged with the franchise he played for. Format per line: TEAM|kind|tier|Name,Name,... */
 const EXTRA = `
+NYY|bat|R|Tony Lazzari,Earle Combes
+NYY|bat|U|Bob Meusell
+NYY|bat|C|Pat Collinz,Joe Dugann,Mark Koenigg,Ben Paschall,Benny Bengo,Mike Gazela,Cedric Durrst
+NYY|pit|R|Waite Hoit,Herb Pennok
+NYY|pit|U|Urban Shoker,Wilcy Moor
+NYY|pit|C|Dutch Reuther,George Pipgrass,Myles Tomas
+CIN|bat|C|Dan Driesen,Doug Flinn,Merv Rettenmond
+CIN|pit|U|Don Gulett,Rawly Eastwik,Gary Nolen
+CIN|pit|C|Pedro Borbonn,Jack Billingam,Fred Normann,Pat Zachary
+NYM|bat|C|Choo Choo Colman,Marv Thronebury,Charlie Neale,Felix Mantila,Elio Chacone,Jim Hickmann,Don Zimmerr,Hobie Landreth,Rod Kanel
+NYM|bat|U|Frank Tomas
+NYM|pit|U|Roger Craigg
+NYM|pit|C|Al Jacksen,Craig Andersen,Jay Hooke,Bob Millar
+CHC|bat|U|Willson Contreraz
+CHC|bat|C|Addison Russel,David Rosse,Miguel Monterro
+CHC|pit|C|John Lackie,Hector Rondan,Mike Montgomerie
+XXX|bat|R|Dottie Kamenshik,Sophie Kuris,Betty Fosse,Joanne Weavor
+XXX|bat|U|Pepper Pair,Dottie Schroder,Doris Samms
+XXX|pit|R|Jean Fautt
+XXX|pit|U|Connie Wisnewski,Jackie Mitchel,Lois Florrich
+XXX|pit|C|Maybelle Blaire,Mary Pratte,Ila Bordars,Kelsie Whitmor
+ATL|bat|C|Tommie Aron
+NYY|bat|C|Aaron Boon
+SF|bat|U|Felipe Alu,Matty Alu
+SF|bat|C|Jesus Alu
+HOU|pit|U|Joe Neikro
+CLE|pit|U|Jim Perri
+BOS|bat|U|Dom DiMadgio
+PIT|bat|C|Vince DiMadgio
+BAL|bat|C|Billy Ripkin
+LAA|bat|C|Jose Molino
+STL|pit|U|Paul Deen
+TB|bat|C|B.J. Uptonn
 NYY|bat|C|Bucky Dente,Chris Chamblis,Mickey Rivvers,Tony Kubeck,Bobby Richardsen,Lou Pinella
 NYY|bat|U|Graig Nettels,Elston Howerd,Willie Randolf
 NYY|bat|R|Thurman Munsen,Roger Marris
