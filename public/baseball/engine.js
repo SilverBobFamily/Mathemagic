@@ -81,6 +81,9 @@ const RELICS = {
   stretch:     { name: '7th Inn. Stretch',price: 7, desc: '+6 CON/POW/EYE in the 8th inning and later.', fx: (m, r, x) => { if (r === 'bat' && x.inn >= 8) { m.con += 6; m.pow += 6; m.eye += 6; } } },
   cleats:      { name: 'Spiked Cleats',   price: 5, desc: '+10 SPD for every runner.',                fx: (m, r) => { if (r === 'bat') m.spd += 10; } },
   scouting:    { name: 'Scouting Report', price: 6, desc: 'Enemy pitchers: -5 STUFF.',                fx: (m, r) => { if (r === 'bat') m.oppStf -= 5; } },
+  stereo:      { name: 'Clubhouse Stereo', price: 5, desc: 'Nobody sulks: morale can\'t drop below STEADY (40).' },
+  hypeman:     { name: 'Hype Man',        price: 5, desc: 'Wins give everyone +12 morale instead of +5.' },
+  veteran:     { name: 'Veteran Leader',  price: 6, desc: 'All morale losses are cut in half.' },
   rosin:       { name: 'Rosin Bag',       price: 5, desc: '+6 CTL for your pitchers.',                fx: (m, r) => { if (r === 'pit') m.ctl += 6; } },
 };
 
@@ -104,6 +107,7 @@ const TRAINING = {
   heat:    { name: 'Bullpen Session', desc: '+7 STF to a pitcher', kind: 'pit', stat: 'stf', amt: 7 },
   command: { name: 'Command Drills',  desc: '+7 CTL to a pitcher', kind: 'pit', stat: 'ctl', amt: 7 },
   cond:    { name: 'Conditioning',    desc: '+3 STA to a pitcher', kind: 'pit', stat: 'sta', amt: 3 },
+  pep:     { name: 'Pep Talk',        desc: '+30 morale to any player', kind: 'any', stat: 'mor', amt: 30 },
 };
 
 const ARCH = {
@@ -165,7 +169,7 @@ function makeSchedule(h, us) {
 }
 const TOTAL_STAGES = 12;
 /* Relic packs: 0 is the starter pool, the rest unlock in the Front Office. */
-const RELIC_PACK = { seeds: 1, piggy: 1, bullpen_cart: 1, rosin: 1, scouting: 1, launch: 2, mulligan: 2, stretch: 2 };
+const RELIC_PACK = { veteran: 1, seeds: 1, piggy: 1, bullpen_cart: 1, rosin: 1, scouting: 1, launch: 2, mulligan: 2, stretch: 2 };
 const relicPack = id => RELIC_PACK[id] || 0;
 /* Playbook: tactics you earn during a run. You start with NORMAL/CONTACT/POWER and NORMAL/ATTACK. */
 const PLAYS = {
@@ -284,7 +288,7 @@ function makeSeedTeam(code) {
   const K = info.known, h = { rs: hashSeed(info.seed, 4243) };
   const who = n => PDB.WHO[n] || { kind: 'bat', tier: 'C' };
   const age = t => TIERS[t].boost * 0.45;
-  const lineup = K.lineup.map(([n]) => genBatter(h, 45 - age(who(n).tier), null, 0.3, who(n).tier, n));
+  const lineup = K.lineup.map(([n, pos]) => setPos(genBatter(h, 45 - age(who(n).tier), null, 0.3, who(n).tier, n), pos));
   const pitchers = K.pitchers.map((n, i) => genPitcher(h, (i === 0 ? 47 : 45) - age(who(n).tier), i === 0 ? 'sp' : 'rp', 0.3, who(n).tier, n));
   return { lineup, pitchers, relic: K.relic, pool: K.pool.slice(), positions: K.lineup.map(x => x[1]), dmods: (K.dmods || []).slice() };
 }
@@ -363,6 +367,40 @@ const MAX_LOSSES = 3;
 const GAME_LEN = 9;
 const START_INN = 7;
 
+/* ---------- morale ----------
+   Every player on your club has morale 0-100 (starts 50). Mood shifts their ratings.
+   Big games, big swings and your decisions move it. */
+const MOODS = [
+  { min: 80, name: 'FIRED UP',   mod: 4,  cls: 'mf' },
+  { min: 60, name: 'LOCKED IN',  mod: 2,  cls: 'ml' },
+  { min: 40, name: 'STEADY',     mod: 0,  cls: 'ms' },
+  { min: 20, name: 'FRUSTRATED', mod: -3, cls: 'mr' },
+  { min: -1, name: 'SLUMPING',   mod: -6, cls: 'mz' },
+];
+const morOf = p => (p && p.mor != null ? p.mor : 50);
+const moodOf = p => MOODS.find(m => morOf(p) >= m.min);
+function bumpMor(p, d, relics) {
+  if (!p || !d) return;
+  relics = relics || [];
+  if (d < 0 && relics.includes('veteran')) d = Math.round(d / 2);
+  let v = Math.max(0, Math.min(100, morOf(p) + d));
+  if (relics.includes('stereo')) v = Math.max(40, v);
+  p.mor = v;
+}
+function teamMorale(players) { return Math.round(players.reduce((a, p) => a + morOf(p), 0) / players.length); }
+/* positions: every hitter has a natural spot (pos) and the spot he's playing (fpos) */
+const POS_W = [['C', 12], ['1B', 11], ['2B', 11], ['3B', 11], ['SS', 11], ['LF', 11], ['CF', 11], ['RF', 11], ['DH', 11]];
+function rollPos(h) { let r = rf(h) * 100; for (const [p, w] of POS_W) { if ((r -= w) < 0) return p; } return 'DH'; }
+function outOfPos(p) {
+  const f = p.fpos || p.pos; if (!f || f === 'DH' || !p.pos || p.pos === f) return 0;
+  if (p.pos === 'DH') return 12;
+  return f === 'C' || f === 'SS' ? 15 : 8;
+}
+function teamDef(lineup) {
+  const f = lineup.filter((p, i) => (p.fpos || p.pos || POS[i]) !== 'DH');
+  return f.reduce((a, p) => a + p.def - outOfPos(p), 0) / Math.max(1, f.length);
+}
+
 /* ---------- players ---------- */
 const newId = h => 'p' + Math.floor(rf(h) * 1e9).toString(36);
 function traitChance(traitP, tier) {
@@ -371,12 +409,14 @@ function traitChance(traitP, tier) {
   if (traitP === 0) return tier === 'L' ? 1 : 0;
   return Math.max(traitP, t);
 }
+const setPos = (p, pos) => { p.pos = p.fpos = pos; return p; };
 function genBatter(h, q, bias, traitP, tier, fixedName) {
   bias = bias || {}; tier = tier || 'C';
   if (!fixedName) { const pp = poolPick(h, 'bat'); if (pp) { fixedName = pp.name; tier = pp.tier; } }
   const bq = q + TIERS[tier].boost;
   const g = k => clamp(Math.round(norm(h, bq + (bias[k] || 0), 8)), 20, 99);
-  const p = { id: newId(h), kind: 'bat', tier, name: fixedName || pickName(h, 'bat', tier), con: g('con'), pow: g('pow'), eye: g('eye'), spd: g('spd'), def: g('def'), trait: null, look: ri(h, 1, 999999) };
+  const p = { id: newId(h), kind: 'bat', tier, name: fixedName || pickName(h, 'bat', tier), con: g('con'), pow: g('pow'), eye: g('eye'), spd: g('spd'), def: g('def'), trait: null, look: ri(h, 1, 999999), pos: rollPos(h), mor: 50 };
+  p.fpos = p.pos;
   if (chance(h, traitChance(traitP, tier))) p.trait = pick(h, Object.keys(BAT_TRAITS));
   return p;
 }
@@ -403,7 +443,7 @@ function makeStartTeam(h, key) {
   const a = ARCH[key];
   TAKEN = new Set();
   const uSlots = sample(h, [0, 1, 2, 3, 4, 5, 6, 7, 8], 2);
-  const lineup = POS.map((_, i) => genBatter(h, 49, a.bias, 0.2, uSlots.includes(i) ? 'U' : 'C'));
+  const lineup = POS.map((_, i) => setPos(genBatter(h, 49, a.bias, 0.2, uSlots.includes(i) ? 'U' : 'C'), POS[i]));
   const pitchers = [genPitcher(h, 51 + a.pit, 'sp', 0.4, 'U'), genPitcher(h, 50 + a.pit, 'rp', 0.3), genPitcher(h, 48 + a.pit, 'rp', 0.3)];
   TAKEN = null;
   return { lineup, pitchers };
@@ -436,7 +476,7 @@ function makeFranchiseTeam(seed, teamKey) {
   const h = { rs: hashSeed(seed, 4242) }, F = PDB.FR[teamKey] || PDB.FR.BOS;
   const age = t => TIERS[t].boost * 0.45; // past their prime: legends start strong, not broken
   const hit = sample(h, F.bat, 9), pit = sample(h, F.pit, 3);
-  const lineup = hit.map(x => genBatter(h, 45 - age(x.tier), null, 0.3, x.tier, x.name));
+  const lineup = hit.map((x, i) => setPos(genBatter(h, 45 - age(x.tier), null, 0.3, x.tier, x.name), POS[i]));
   const sp = pit.reduce((a, x) => (TIERS[x.tier].boost > TIERS[a.tier].boost ? x : a), pit[0]);
   const rest = pit.filter(x => x !== sp);
   const pitchers = [genPitcher(h, 47 - age(sp.tier), 'sp', 0.3, sp.tier, sp.name)].concat(rest.map(x => genPitcher(h, 45 - age(x.tier), 'rp', 0.3, x.tier, x.name)));
@@ -452,7 +492,7 @@ function draftRound(seed, round, takenNames) {
   const slot = DRAFT_SLOTS[round], out = [];
   for (let i = 0; i < 4; i++) {
     const t = rollTier(h, 0.1);
-    out.push(slot === 'SP' || slot === 'RP' ? genPitcher(h, slot === 'SP' ? 46 : 44, slot.toLowerCase(), 0.3, t) : genBatter(h, 44, null, 0.3, t));
+    out.push(slot === 'SP' || slot === 'RP' ? genPitcher(h, slot === 'SP' ? 46 : 44, slot.toLowerCase(), 0.3, t) : setPos(genBatter(h, 44, null, 0.3, t), slot));
   }
   TAKEN = null;
   return { slot, options: out };
@@ -517,7 +557,7 @@ function oppFor(run) {
   const lift = endless ? Math.min(1, st / 30) : st / 24;
   TAKEN = new Set();
   const bossId = (!endless && st === 11) || (endless && st % 10 === 9) ? 'signs' : null;
-  const lineup = POS.map(() => genBatter(h, S, null, 0, rollTier(h, lift)));
+  const lineup = POS.map((_, i) => setPos(genBatter(h, S, null, 0, rollTier(h, lift)), POS[i]));
   const pitchers = [genPitcher(h, S + (bossId ? -14 : 3), 'sp', 0, bossId ? 'L' : rollTier(h, lift)), genPitcher(h, S, 'rp', 0, rollTier(h, lift)), genPitcher(h, S - 2, 'rp', 0, rollTier(h, lift))];
   TAKEN = null;
   ((run.oppSwaps && run.oppSwaps[st]) || []).forEach(sw => { if (sw.idx < 9) lineup[sw.idx] = sw.p; else pitchers[sw.idx - 9] = sw.p; });
@@ -590,13 +630,13 @@ function resolveEvent(run, idx) {
       break;
     case 'hammy': {
       const p = lu.reduce((a, q) => (q.spd > a.spd ? q : a), lu[0]);
-      if (idx === 0) { p.spd = Math.max(20, p.spd - 8); text = p.name + ' plays through it. -8 SPD.'; }
+      if (idx === 0) { p.spd = Math.max(20, p.spd - 8); bumpMor(p, 8, run.relics); text = p.name + ' plays through it. -8 SPD, but he loves you for it (+8 morale).'; }
       else { run.gold -= 3; text = 'The trainer works a miracle. ' + p.name + ' is fine.'; }
       break;
     }
     case 'fans':
       if (idx === 0) { run.gold += 5; text = 'The hat comes back heavy. +$5.'; }
-      else { run.clutchBonus = (run.clutchBonus || 0) + 1; text = 'The dugout is buzzing. +1 CLUTCH every game.'; }
+      else { run.clutchBonus = (run.clutchBonus || 0) + 1; run.lineup.concat(run.pitchers).forEach(p => bumpMor(p, 10, run.relics)); text = 'The dugout is buzzing. +1 CLUTCH every game, +10 morale for everyone.'; }
       break;
     case 'trade':
       if (idx === 0) {
@@ -625,7 +665,7 @@ function resolveEvent(run, idx) {
       else text = 'Your nose thanks you.';
       break;
     case 'dogs':
-      if (idx === 0) { lu.forEach(p => { p.pow = Math.min(99, p.pow + 3); p.spd = Math.max(20, p.spd - 3); }); text = 'Thirty-six hot dogs later: +3 POW, -3 SPD.'; }
+      if (idx === 0) { lu.forEach(p => { p.pow = Math.min(99, p.pow + 3); p.spd = Math.max(20, p.spd - 3); bumpMor(p, 6, run.relics); }); text = 'Thirty-six hot dogs later: +3 POW, -3 SPD, +6 morale.'; }
       else { lu.forEach(p => { p.eye = Math.min(99, p.eye + 2); }); text = 'Clean living. +2 EYE.'; }
       break;
   }
@@ -648,7 +688,9 @@ function makeShop(run) {
   const nRelic = run.stage >= 6 ? 2 : 1, nPlayer = 1 + (run.stage >= 3 ? 1 : 0) + (cfg.shopBonus || 0), nTrain = run.stage >= 4 ? 2 : 1;
   sample(h, relicPool, nRelic).forEach(id => items.push({ t: 'relic', id, price: RELICS[id].price + up }));
   for (let i = 0; i < nPlayer; i++) {
-    const p2 = i === 0 || chance(h, 0.5) ? genBatter(h, q, null, 0.4, rollTier(h, lift2, lx)) : genPitcher(h, q, chance(h, 0.45) ? 'sp' : 'rp', 0.5, rollTier(h, lift2, lx));
+    // alternate hitters and arms so the shop always has pitching in rotation
+    const wantArm = nPlayer === 1 ? run.stage % 2 === 1 : i % 2 === 1;
+    const p2 = !wantArm ? genBatter(h, q, null, 0.4, rollTier(h, lift2, lx)) : genPitcher(h, q, chance(h, 0.45) ? 'sp' : 'rp', 0.5, rollTier(h, lift2, lx));
     items.push({ t: p2.kind === 'bat' ? 'bat' : 'pit', p: p2, price: playerPrice(p2, run.stage) + up });
   }
   const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k));
@@ -666,7 +708,8 @@ function makeRewards(run) {
   const pool = Object.keys(RELICS).filter(k => !owned.has(k) && relicPack(k) <= (cfg.relicPack || 0));
   const out = [];
   if (pool.length) out.push({ t: 'relic', id: pick(h, pool) });
-  const b = genBatter(h, q, null, 0.55, rollTier(h, lift, lx)); out.push({ t: 'bat', p: b });
+  if (chance(h, 0.5)) { const b = genBatter(h, q, null, 0.55, rollTier(h, lift, lx)); out.push({ t: 'bat', p: b }); }
+  else { const pa = genPitcher(h, q, chance(h, 0.4) ? 'sp' : 'rp', 0.6, rollTier(h, lift, lx)); out.push({ t: 'pit', p: pa }); }
   const pp = genPitcher(h, q, chance(h, 0.4) ? 'sp' : 'rp', 0.6, rollTier(h, lift, lx));
   const mix = [{ t: 'pit', p: pp }, { t: 'train', id: pick(h, Object.keys(TRAINING)), free: true }, { t: 'gold', amt: 6 }];
   const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k));
@@ -685,16 +728,37 @@ function rerollShop(run) {
 /* slot index: 0-8 lineup, 9-11 pitchers */
 function playerAt(run, slot) { return slot < 9 ? run.lineup[slot] : run.pitchers[slot - 9]; }
 function placePlayer(run, p, slot) {
-  if (p.kind === 'bat' && slot < 9) run.lineup[slot] = p;
+  if (p.kind === 'bat' && slot < 9) { const old = run.lineup[slot]; p.fpos = (old && (old.fpos || old.pos)) || POS[slot]; if (!p.pos) p.pos = p.fpos; if (p.mor == null) p.mor = 50; run.lineup[slot] = p; }
   else if (p.kind !== 'bat' && slot >= 9) run.pitchers[slot - 9] = p;
   else return false;
   return true;
 }
 function applyTraining(run, trId, slot) {
   const tr = TRAINING[trId]; const p = playerAt(run, slot);
-  if (!p || (tr.kind === 'bat') !== (p.kind === 'bat')) return false;
+  if (!p || (tr.kind !== 'any' && (tr.kind === 'bat') !== (p.kind === 'bat'))) return false;
+  if (tr.stat === 'mor') { bumpMor(p, tr.amt, run.relics); return true; }
   p[tr.stat] = Math.min(tr.stat === 'sta' ? 40 : 99, p[tr.stat] + tr.amt);
   return true;
+}
+/* batting order changes: dropping a top-4 hitter to 6th or lower stings, promotions lift */
+function swapOrder(run, i, j) {
+  const L = run.lineup, a = L[i], b = L[j];
+  const feel = (p, from, to) => { if (from <= 3 && to >= 5) bumpMor(p, -6, run.relics); else if (from >= 5 && to <= 3) bumpMor(p, 4, run.relics); };
+  feel(a, i, j); feel(b, j, i);
+  L[i] = b; L[j] = a;
+}
+function swapPositions(run, i, j) {
+  const L = run.lineup, a = L[i], b = L[j];
+  const t = a.fpos || a.pos || POS[i]; a.fpos = b.fpos || b.pos || POS[j]; b.fpos = t;
+}
+/* fill in anything older saves lack */
+function normalizeRun(run) {
+  if (!run) return run;
+  if (run.cfg) { run.cfg.gameLen = GAME_LEN; if (!run.cfg.startInn) run.cfg.startInn = START_INN; }
+  run.lineup.forEach((p, i) => { if (!p.pos) p.pos = POS[i]; if (!p.fpos) p.fpos = p.pos; if (p.mor == null) p.mor = 50; });
+  run.pitchers.forEach(p => { if (p.mor == null) p.mor = 50; });
+  if (run.G) { if (run.G.len < GAME_LEN) run.G.len = GAME_LEN; }
+  return run;
 }
 function relicSlots(run) { return Math.min(5, 2 + Math.floor(run.wins / 3) + (cfgOf(run).slotBonus || 0)); }
 function addRelic(run, id, replaceIdx) {
@@ -715,9 +779,9 @@ function newGame(run) {
     bossId: opp.bossId || null, reads: { bat: {}, pit: {} }, signsUsed: false, bossIntro: false,
     inn: cfgOf(run).startInn || START_INN, half: 'top', outs: 0, bases: [null, null, null], score: { us: 0, opp: 0 },
     line: { us: Array((cfgOf(run).startInn || START_INN) - 1).fill(0), opp: Array((cfgOf(run).startInn || START_INN) - 1).fill(0) },
-    len: cfgOf(run).gameLen, over: false, winner: null, walkoff: false,
+    len: GAME_LEN, over: false, winner: null, walkoff: false,
     gm: { hr: cfgOf(run).hr, sta: cfgOf(run).sta, pow: cfgOf(run).pow, spd: cfgOf(run).spd, stf: cfgOf(run).stf },
-    clutch: cfgOf(run).clutch + (run.clutchBonus || 0) + (run.relics.includes('seeds') ? 2 : 0), used: {},
+    clutch: Math.max(0, cfgOf(run).clutch + (run.clutchBonus || 0) + (run.relics.includes('seeds') ? 2 : 0) + (teamMorale(run.lineup.concat(run.pitchers)) >= 70 ? 1 : 0) - (teamMorale(run.lineup.concat(run.pitchers)) <= 30 ? 1 : 0)), used: {},
     log: [], pa: 0,
     t: {
       us:  { lineup: run.lineup.map(p => Object.assign({}, p)), pitchers: run.pitchers.map(p => Object.assign({}, p)), pi: 0, idx: 0, bf: {}, relics: run.relics.slice(), quirks: [] },
@@ -782,6 +846,7 @@ function probs(G, side, o) {
   let con = b.con + bm.con, pow = b.pow + bm.pow, eye = b.eye + bm.eye;
   let hr = bm.hr, k = bm.k, bb = bm.bb, hit = bm.hit, dbl = 0;
   if (b.trait === 'clutch' && c.risp) { con += 10; pow += 10; }
+  if (side === 'us') { const md = moodOf(b).mod; con += md; pow += md; eye += md; }
   if (b.trait === 'slugger') hr *= 1.3;
   if (b.trait === 'eagle') { bb += 0.04; k -= 0.03; }
   if (b.trait === 'contact') k -= 0.04;
@@ -789,6 +854,7 @@ function probs(G, side, o) {
   const fat = gas < 0 ? -gas * 3.5 : 0;
   let stf = p.stf + fm.stf + bm.oppStf - fat, ctl = p.ctl + fm.ctl - fat * 0.8;
   if (p.trait === 'closer' && G.inn >= 9) stf += 10;
+  if (side === 'opp') { const md = moodOf(p).mod; stf += md; ctl += md; }
   if (p.trait === 'fireball') k += 0.04;
   if (p.trait === 'sinker') hr *= 0.8;
   if (o.clutch) {
@@ -808,7 +874,7 @@ function probs(G, side, o) {
     if (side === 'us') { const r = readsOf(G, 'bat', ap); k += 0.035 * r; hit -= 0.025 * r; }
     else { const r = readsOf(G, 'pit', ap); hit += 0.025 * r; hr *= 1 + 0.12 * r; }
   }
-  const def = c.ft.lineup.reduce((a, q) => a + q.def, 0) / 9 + fm.def;
+  const def = teamDef(c.ft.lineup) + fm.def;
   const K = clamp(0.205 + (stf - con) / 260 + k, 0.05, 0.45);
   const BB = clamp(0.085 + (eye - ctl) / 420 + bb, 0.015, 0.26);
   const hitBIP = clamp(0.30 + (con - 50) / 330 + (pow - 50) / 800 - (def - 50) / 320 - (stf - 50) / 800 + hit, 0.14, 0.52);
@@ -1004,7 +1070,7 @@ function stealProb(G) {
   const bt = G.t.us, ft = G.t.opp;
   const c = ctxFor(G, 'us', {});
   const r = G.bases[i];
-  const def = ft.lineup.reduce((a, q) => a + q.def, 0) / 9 + c.fm.def;
+  const def = teamDef(ft.lineup) + c.fm.def;
   const s = r.p.spd + c.bm.spd + (r.p.trait === 'burner' ? 12 : 0);
   return clamp(0.60 + (s - 50) / 120 - (def - 50) / 250 + c.bm.steal - (i === 1 ? 0.12 : 0), 0.15, 0.95);
 }
@@ -1065,8 +1131,10 @@ function resolve(G, pa, act) {
   if (act.type === 'pull' || pa.autoPull) {
     const t = G.t.us;
     if (t.pi < t.pitchers.length - 1) {
+      const gone = t.pitchers[t.pi], early = gasOf(G, 'us', gone) > 3;
+      if (early) bumpMor(gone, -8, t.relics);
       t.pi++;
-      const ev = { type: 'pull', again: true, text: 'Pitching change: ' + t.pitchers[t.pi].name + ' takes the mound.', runs: 0, outs: 0, side, batter: b, pitcher: t.pitchers[t.pi], score: { us: G.score.us, opp: G.score.opp }, basesNow: G.bases.slice(), outsNow: G.outs };
+      const ev = { type: 'pull', again: true, text: 'Pitching change: ' + t.pitchers[t.pi].name + ' takes the mound.' + (early ? ' ' + gone.name + ' storms off. He had more in the tank.' : ''), runs: 0, outs: 0, side, batter: b, pitcher: t.pitchers[t.pi], score: { us: G.score.us, opp: G.score.opp }, basesNow: G.bases.slice(), outsNow: G.outs };
       return ev;
     }
   }
@@ -1119,12 +1187,12 @@ function resolve(G, pa, act) {
     const roll = rf(G);
     const hitP = 0.05 + spdOf({ p: b }, bm) * 0.5;
     if (roll < hitP) {
-      ev.code = '1B'; ev.text = b.name + ' beats out a bunt single!';
+      ev.code = '1B'; ev.text = b.name + ' beats out a bunt single!'; bumpMor(b, 3, G.t.us.relics);
       if (r2) { nb[2] = r2; ev.moves.push({ p: r2.p, from: 2, to: 3 }); }
       if (r1) { nb[1] = r1; ev.moves.push({ p: r1.p, from: 1, to: 2 }); }
       nb[0] = { p: b }; ev.moves.push({ p: b, from: 0, to: 1 });
     } else if (roll < hitP + ps * (1 - hitP)) {
-      ev.code = 'SAC'; ev.text = b.name + ' lays down the sacrifice.';
+      ev.code = 'SAC'; ev.text = b.name + ' lays down the sacrifice. He wanted to swing.'; bumpMor(b, -4, G.t.us.relics);
       ev.outs = 1; ev.moves.push({ p: b, from: 0, to: -1, at: 1 });
       if (r2) { nb[2] = r2; ev.moves.push({ p: r2.p, from: 2, to: 3 }); }
       if (r1) { nb[1] = r1; ev.moves.push({ p: r1.p, from: 1, to: 2 }); }
@@ -1146,7 +1214,7 @@ function resolve(G, pa, act) {
     const c = ctxFor(G, 'opp', {});
     const r = applyOutcome(G, 'BB', b, c.bm, {});
     G.bases = r.nb;
-    const ev = { type: 'pa', code: 'BB', text: b.name + ' is intentionally walked.', runs: r.runs, outs: 0, moves: r.moves, ball: 'bb' };
+    const ev = { type: 'pa', code: 'BB', text: b.name + ' is intentionally walked.' + (bumpMor(p, -1, G.t.us.relics), ''), runs: r.runs, outs: 0, moves: r.moves, ball: 'bb' };
     return finishPA(G, 'opp', ev, b, p, true);
   }
 
@@ -1165,6 +1233,9 @@ function resolve(G, pa, act) {
   const r = applyOutcome(G, code, b, c.bm, aoo);
   G.bases = r.nb;
   if (code === 'HR' && side === 'us') G.stats.hr++;
+  { const R = G.t.us.relics;
+    if (side === 'us') bumpMor(b, code === 'HR' ? 8 : code === '2B' || code === '3B' ? 4 : code === '1B' || code === 'BB' ? 2 : code === 'K' ? -3 : (code === 'GO' && r.outs === 2) ? -5 : 0, R);
+    else bumpMor(p, code === 'K' ? 2 : code === 'HR' ? -6 : code === 'BB' ? -1 : -2 * r.runs, R); }
   if (code === 'K' && side === 'opp') G.stats.k++;
   let text = describe(code, b, side);
   if (r.runs) text += ' ' + r.runs + (r.runs > 1 ? ' runs score!' : ' run scores!');
@@ -1195,6 +1266,13 @@ function preview(G, side, o) {
 /* ---------- game -> run bookkeeping ---------- */
 function finishGame(run, G) {
   const won = G.winner === 'us';
+  // carry in-game morale back to the roster, then the result hits everyone
+  const byId = {}; G.t.us.lineup.concat(G.t.us.pitchers).forEach(p => { byId[p.id] = p; });
+  const club = run.lineup.concat(run.pitchers);
+  club.forEach(p => { if (byId[p.id]) p.mor = morOf(byId[p.id]); });
+  const margin = G.score.us - G.score.opp;
+  const res = won ? (run.relics.includes('hypeman') ? 12 : 5) + (G.walkoff ? 4 : 0) : (margin <= -5 ? -10 : -6);
+  club.forEach(p => { bumpMor(p, res, run.relics); p.mor = Math.round(morOf(p) + (50 - morOf(p)) * 0.25); });
   run.history.push({ stage: run.stage, opp: G.oppName, us: G.score.us, them: G.score.opp, won });
   run.stats.hr += G.stats.hr; run.stats.runs += G.stats.runs; run.stats.steals += G.stats.steals;
   run.G = null;
@@ -1224,6 +1302,7 @@ function allPlayers() {
 }
 
 const api = {
+  MOODS, moodOf, morOf, teamMorale, outOfPos, teamDef, swapOrder, swapPositions, normalizeRun,
   SEEDS, codeInfo, makeSeedTeam, normCode,
   PLAYS, FRONT_OFFICE, fansFor, relicSlots, relicPack, hasPlay,
   BOSSES, READ_CAP, readsOf, SEASON_LIKE, makeFranchiseTeam, relicChoices, DRAFT_SLOTS, draftRound, tradeValue, acceptOffer, oppTradeVerdict, doOppTrade,
