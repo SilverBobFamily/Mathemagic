@@ -174,14 +174,14 @@ const RELIC_PACK = { veteran: 1, seeds: 1, piggy: 1, bullpen_cart: 1, rosin: 1, 
 const relicPack = id => RELIC_PACK[id] || 0;
 /* Playbook: tactics you earn during a run. You start with NORMAL/CONTACT/POWER and NORMAL/ATTACK. */
 const PLAYS = {
-  steal:   { name: 'STEAL SIGN',   side: 'bat', desc: 'Unlocks STEAL when a runner has an open base.' },
   bunt:    { name: 'BUNT SIGN',    side: 'bat', desc: 'Unlocks the sacrifice BUNT.' },
   patient: { name: 'TAKE SIGN',    side: 'bat', desc: 'Unlocks PATIENT at bat: work the count, draw walks.' },
   nibble:  { name: 'NIBBLE',       side: 'pit', desc: 'Unlocks NIBBLE on the mound: pitch around hitters.' },
   ibb:     { name: 'FOUR WIDE',    side: 'pit', desc: 'Unlocks the intentional walk.' },
   infield: { name: 'INFIELD IN',   side: 'pit', desc: 'Unlocks INFIELD IN to cut off runs at the plate.' },
 };
-const hasPlay = (run, id) => !run.plays || run.plays.includes(id);
+/* STEAL is basic baseball: always available. Everything in PLAYS is earned during a run. */
+const hasPlay = (run, id) => id === 'steal' || !run.plays || run.plays.includes(id);
 /* Front Office: permanent unlocks bought with Fans earned from every run. */
 const FRONT_OFFICE = [
   { id: 'daily',     name: 'Daily Game',          desc: 'Unlock the Daily Game mode.', cost: 40, mode: true },
@@ -192,7 +192,7 @@ const FRONT_OFFICE = [
   { id: 'relics1',   name: 'Clubhouse Classics',  desc: '5 new relics join the pool: Sunflower Seeds, Piggy Bank, Bullpen Cart, Rosin Bag, Scouting Report.', cost: 60 },
   { id: 'relics2',   name: 'Superstitions',       desc: '3 big relics join the pool: Launch Angle, Mulligan Glove, 7th Inning Stretch.', cost: 120, req: 'relics1' },
   { id: 'booster',   name: 'Booster Club',        desc: 'Start every run with +$3.', cost: 50 },
-  { id: 'playbook',  name: 'Spring Training',     desc: 'Start every run with the STEAL SIGN.', cost: 60 },
+  { id: 'playbook',  name: 'Spring Training',     desc: 'Start every run with the BUNT and TAKE signs.', cost: 60 },
   { id: 'bigshop',   name: 'Bigger Shop',         desc: 'One more player for sale in every shop.', cost: 90 },
   { id: 'bullpen',   name: 'Bullpen Coach',       desc: 'Your relievers get +4 STUFF.', cost: 80 },
   { id: 'academy',   name: 'Clutch Academy',      desc: '+1 CLUTCH every game.', cost: 110 },
@@ -334,7 +334,7 @@ function buildCfg(mode, pressure, dmods, perks) {
     if (pk.includes('relics1')) c.relicPack = 1;
     if (pk.includes('relics2')) c.relicPack = 2;
     if (pk.includes('booster')) c.startGold += 3;
-    if (pk.includes('playbook')) c.startPlays.push('steal');
+    if (pk.includes('playbook')) c.startPlays.push('bunt', 'patient');
     if (pk.includes('bigshop')) c.shopBonus = 1;
     if (pk.includes('bullpen')) c.rpStf = 4;
     if (pk.includes('academy')) c.clutch += 1;
@@ -465,7 +465,7 @@ function startRun(opt, seed, teamKey, o) {
   if (!TEAMS[teamKey]) teamKey = 'BOS';
   const mode = o.mode || 'season', pressure = o.pressure || 0, dmods = o.dmods || [];
   const cfg = buildCfg(mode, pressure, dmods, o.perks);
-  const sig = { small: 'steal', slug: 'patient', duel: 'nibble' }[opt.key];
+  const sig = { small: 'bunt', slug: 'patient', duel: 'nibble' }[opt.key];
   const run = {
     v: 3, mode, pressure, dmods, dateKey: o.dateKey || null, cfg, code: o.code || null, namePool: o.namePool || null, clutchBonus: 0, lossBonus: 0, nextQuirk: 0, event: null, lastEventStage: -9,
     seed: seed | 0, rs: hashSeed(seed, 7), arch: opt.key, team: teamKey, schedule: null, stage: 0, wins: 0, losses: 0, gold: cfg.startGold,

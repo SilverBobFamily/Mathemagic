@@ -399,7 +399,7 @@ let confirmNew = false;
 
 function showHelp() {
   modal(`<h2>HOW TO PLAY</h2><div class="help">
-  <p><span class="y">START SMALL:</span> every run starts with a thin PLAYBOOK (NORMAL, CONTACT, POWER at bat; NORMAL, ATTACK on the mound) and 2 relic slots. Buy STEAL, BUNT, TAKE, NIBBLE, FOUR WIDE and INFIELD IN cards in the shop. You get one more relic slot every 3 wins.</p>
+  <p><span class="y">START SMALL:</span> every run starts with a thin PLAYBOOK (NORMAL, CONTACT, POWER and STEAL at bat; NORMAL and ATTACK on the mound) and 2 relic slots. Buy BUNT, TAKE, NIBBLE, FOUR WIDE and INFIELD IN cards in the shop. You get one more relic slot every 3 wins.</p>
   <p><span class="y">FRONT OFFICE:</span> every run earns Fans, win or lose. Spend them on new modes (Daily, Draft Day, Franchise Legends, Trade Desk, Gauntlet), relic packs and permanent perks.</p>
   <p><span class="y">SEASON:</span> 12 games ending in the World Series against the Sign Stealers. Win one to unlock the next PRESSURE level (8 total).</p>
   <p>Lose ${E.MAX_LOSSES} games and the run ends.</p>
@@ -865,7 +865,7 @@ function screenClub() {
     <div class="sec" id="shophead"><h2>SHOP</h2><button class="btn sm" id="reroll">REROLL $${2 + run.rerolls}</button></div>
     <div class="cards">${run.shop.map((r, i) => itemCard(r, i, 'shop', false)).join('')}</div>
     <div class="sec" id="playhead"><h2>PLAYBOOK</h2><span class="dim" style="font-size:18px">BUY NEW SIGNS IN THE SHOP</span></div>
-    <div class="px">${Object.keys(E.PLAYS).map(k => { const have = E.hasPlay(run, k); return `<span class="chip ${have ? 't' : 'lockd'}">${have ? '' : 'LOCKED '}${E.PLAYS[k].name}</span>`; }).join('')}</div>
+    <div class="px"><span class="chip t">STEAL</span>${Object.keys(E.PLAYS).map(k => { const have = E.hasPlay(run, k); return `<span class="chip ${have ? 't' : 'lockd'}">${have ? '' : 'LOCKED '}${E.PLAYS[k].name}</span>`; }).join('')}</div>
     <div class="sec" id="relichead"><h2>RELICS ${run.relics.length}/${E.relicSlots(run)}</h2><span class="dim" style="font-size:18px">${E.relicSlots(run) < 5 ? '+1 SLOT EVERY 3 WINS' : 'MAX SLOTS'}</span></div>
     <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px"><span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
     ${moraleHTML()}
@@ -899,7 +899,7 @@ function screenClub() {
   const T = [];
   if (run.rewards) T.push(['reward', 'You won, so you get a <span class="y">free pick</span>. Players replace someone on your roster. Training boosts one guy for good.', '#rewards']);
   if (run.mode === 'trade') T.push(['trade', 'Trade Desk: GMs call with offers after every game. You can also poach a player from your <span class="y">next opponent</span>. You get better and they get worse.', '#tradehead']);
-  T.push(['playbook', 'You start with a thin <span class="y">PLAYBOOK</span>. Steals, bunts, walks and more show up in the shop as cards. Relic slots grow too: one more every 3 wins.', '#playhead']);
+  T.push(['playbook', 'You can always steal. Everything else in your <span class="y">PLAYBOOK</span> (bunts, take, nibble, walks, infield in) shows up in the shop as cards. Relic slots grow too: one more every 3 wins.', '#playhead']);
   T.push(['morale', 'Players have <span class="y">morale</span>. Fired-up players hit and pitch better, slumping ones worse. Win games, give pep talks, and don\'t demote your stars.', '#moralebox']);
   T.push(['club_opp', 'Scouting report on your next opponent. <span class="g">Green</span> means you have the edge. <span class="r">Red chips</span> are their tricks. Plan around them.', '#oppcard']);
   T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits.', '#shophead']);
