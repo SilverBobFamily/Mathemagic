@@ -1241,7 +1241,7 @@ function screenEnd() {
       RELICS <span class="y">${run.relics.map(id => E.RELICS[id].name).join(', ')}</span><br>
       BEST PLAYER <span class="y">${(() => { const b = run.lineup.concat(run.pitchers).reduce((a, p) => (E.ovr(p) > E.ovr(a) ? p : a)); return b.name + ' (' + E.TIERS[tierOf(b)].name + ')'; })()}</span>
     </div>
-    <button class="btn go" id="again">NEW RUN</button><button class="btn" id="home">TITLE</button>
+    <button class="btn go" id="again">NEW RUN</button><button class="btn" id="home">TITLE SCREEN</button>
   </div>`);
   store.del('pinetar.run');
   $('#again').onclick = () => { snd('click'); screenModes(); };
