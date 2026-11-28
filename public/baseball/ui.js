@@ -335,8 +335,18 @@ function traitChip(p) {
 function traitDesc(p) { if (!p.trait) return ''; const t = (E.BAT_TRAITS[p.trait] || E.PIT_TRAITS[p.trait]); return `<div class="dim" style="font-size:18px;line-height:1.5">${t.name}: ${t.desc}</div>`; }
 const tierOf = p => p.tier || 'C';
 const tierBadge = p => `<span class="tb tier-${tierOf(p)}" title="${E.TIERS[tierOf(p)].name}">${tierOf(p)}</span>`;
+function moodChip(p) {
+  if (!p || p.mor == null) return '';
+  const m = E.moodOf(p); if (m.mod === 0) return '';
+  return `<span class="mood ${m.cls}">${m.name} ${m.mod > 0 ? '+' : ''}${m.mod}</span>`;
+}
+/* lineup label: the spot he's playing, flagged if it isn't his natural position */
+function posLabel(p, i) {
+  const f = p.fpos || p.pos || E.POS[i];
+  return E.outOfPos(p) ? `<span class="oop" title="Natural ${p.pos}">${f}<small>${p.pos}</small></span>` : f;
+}
 function playerRow(p, pos, extra) {
-  return `<div class="pl tier-${tierOf(p)} ${extra && extra.cls || ''}" ${extra && extra.attr || ''}><span class="pos">${pos || (p.kind === 'bat' ? '' : p.kind.toUpperCase())}</span><img class="pt" src="${portrait(p)}" alt=""><div class="info"><div class="nm">${tierBadge(p)}${p.name}</div>${statsHTML(p)}${traitChip(p)}</div><span class="ov">${E.ovr(p)}</span></div>`;
+  return `<div class="pl tier-${tierOf(p)} ${extra && extra.cls || ''}" ${extra && extra.attr || ''}><span class="pos">${pos || (p.kind === 'bat' ? '' : p.kind.toUpperCase())}</span><img class="pt" src="${portrait(p)}" alt=""><div class="info"><div class="nm">${tierBadge(p)}${p.name}</div>${statsHTML(p)}${traitChip(p)}${moodChip(p)}</div><span class="ov">${E.ovr(p)}</span></div>`;
 }
 function strikesHTML() {
   let h = '<div class="strikes">';
@@ -371,7 +381,7 @@ function screenTitle() {
   $('#b-new').onclick = () => { snd('click'); if (has && !confirmNew) { confirmNew = true; $('#b-new').textContent = 'TAP AGAIN: ERASE RUN'; $('#b-new').classList.add('warn'); return; } confirmNew = false; store.del('pinetar.run'); run = null; if (!meta.onboarded) screenIntro(0); else screenModes(); };
   $('#b-hof').onclick = () => { snd('click'); screenHof(); };
   $('#b-fo').onclick = () => { snd('click'); screenFrontOffice(); };
-  if (has) $('#b-cont').onclick = () => { snd('click'); run = store.get('pinetar.run', null); if (!run) return screenTitle(); resume(); };
+  if (has) $('#b-cont').onclick = () => { snd('click'); run = E.normalizeRun(store.get('pinetar.run', null)); if (!run) return screenTitle(); resume(); };
   $('#b-help').onclick = () => { snd('click'); showHelp(); };
   $('#b-set').onclick = () => { snd('click'); showSettings(); };
 }
@@ -417,7 +427,7 @@ let quitGame = false;
 function showBackups() {
   const ring = store.get('pinetar.bak', []);
   const m = modal(`<h2>BACKUPS</h2><p class="dim">Restoring replaces your current run.</p>${ring.length ? ring.map((b, i) => `<button class="btn" data-b="${i}">${runLabel(b.run)}<small>saved ${ago(b.at)}</small></button>`).join('') : '<p>No backups yet. One is made before every game.</p>'}<button class="btn go" id="x">CLOSE</button>`);
-  $$('[data-b]', m).forEach(b => b.onclick = () => { run = ring[+b.dataset.b].run; run.G = null; saveRun(); closeModal(m); snd('buy'); resume(); });
+  $$('[data-b]', m).forEach(b => b.onclick = () => { run = E.normalizeRun(ring[+b.dataset.b].run); run.G = null; saveRun(); closeModal(m); snd('buy'); resume(); });
   $('#x', m).onclick = () => { snd('click'); closeModal(m); };
 }
 
@@ -676,7 +686,7 @@ function screenFranchise() {
     <div class="top"><h2 class="sp">${T.nick.toUpperCase()} LEGENDS</h2><button class="btn sm" id="back">BACK</button></div>
     <p class="dim" style="font-size:18px">The ${E.teamName(pendingTeam)} all-time greats, reunited. They're a step slower than they used to be.</p>
     <h3>LINEUP</h3>
-    <div style="display:flex;flex-direction:column;gap:5px">${team.lineup.map((p, i) => playerRow(p, E.POS[i])).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:5px">${team.lineup.map((p, i) => playerRow(p, posLabel(p, i))).join('')}</div>
     <h3>PITCHING STAFF</h3>
     <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, i === 0 ? 'SP' : 'RP')).join('')}</div>
     <div class="grid2"><button class="btn" id="again">SHUFFLE LEGENDS</button><button class="btn go" id="ok">SIGN THEM</button></div>
@@ -709,8 +719,8 @@ function tradeDeskHTML(opp) {
     if (o.done || !mine || mine.id !== o.give) return '';
     const T = E.TEAMS[o.team];
     return `<div class="px trade"><div class="row"><span class="tsw" style="background:${T.colors[0]};border-color:${T.colors[1]}"></span><h3 class="sp">${T.city.toUpperCase()} ${T.nick.toUpperCase()} CALL</h3></div>
-      <div class="tlabel r">YOU GIVE</div>${playerRow(mine, o.slot < 9 ? E.POS[o.slot] : (o.slot === 9 ? 'SP' : 'RP'))}
-      <div class="tlabel g">YOU GET${o.gold ? ' + $' + o.gold : ''}</div>${playerRow(o.get, o.slot < 9 ? E.POS[o.slot] : (o.slot === 9 ? 'SP' : 'RP'))}
+      <div class="tlabel r">YOU GIVE</div>${playerRow(mine, o.slot < 9 ? posLabel(mine, o.slot) : (o.slot === 9 ? 'SP' : 'RP'))}
+      <div class="tlabel g">YOU GET${o.gold ? ' + $' + o.gold : ''}</div>${playerRow(o.get, o.slot < 9 ? (o.get.pos || E.POS[o.slot]) : (o.slot === 9 ? 'SP' : 'RP'))}
       <div class="grid2"><button class="btn" data-tno="${i}">PASS</button><button class="btn go" data-tyes="${i}">ACCEPT</button></div></div>`;
   }).join('');
   const used = run.oppTraded === run.stage;
@@ -766,7 +776,7 @@ function screenDraft() {
       <p class="dim" style="margin:6px 0">${o.desc}</p>
       <div class="stats" style="font-size:19px;margin-bottom:6px"><span>CON <b>${avg(t.lineup, 'con')}</b></span><span>POW <b>${avg(t.lineup, 'pow')}</b></span><span>EYE <b>${avg(t.lineup, 'eye')}</b></span><span>SPD <b>${avg(t.lineup, 'spd')}</b></span><span>DEF <b>${avg(t.lineup, 'def')}</b></span><span>SP <b>${t.pitchers[0].stf}</b></span></div>
       <h3 style="margin-top:4px">TOP HITTERS</h3>
-      <div style="display:flex;flex-direction:column;gap:5px">${best.map(p => playerRow(p, E.POS[t.lineup.indexOf(p)])).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:5px">${best.map(p => playerRow(p, p.fpos || E.POS[t.lineup.indexOf(p)])).join('')}</div>
       <h3 style="margin-top:8px">PITCHING STAFF</h3>
       <div style="display:flex;flex-direction:column;gap:5px">${t.pitchers.map((p, j) => playerRow(p, j === 0 ? 'SP' : 'RP')).join('')}</div>
       <button class="btn go" style="width:100%;margin-top:10px" data-pick="${i}">TAKE THIS ROSTER</button></div>`;
@@ -787,6 +797,15 @@ function screenDraft() {
 
 /* ---------- clubhouse ---------- */
 let sel = null;
+let lineMode = 'order';
+function moraleHTML() {
+  const club = run.lineup.concat(run.pitchers), tm = E.teamMorale(club);
+  const m = E.MOODS.find(x => tm >= x.min);
+  const note = tm >= 70 ? 'Hot clubhouse: +1 CLUTCH every game.' : tm <= 30 ? 'Toxic clubhouse: -1 CLUTCH every game.' : '70+ earns an extra CLUTCH. 30 or below costs one.';
+  return `<div class="px" id="moralebox"><div class="row"><h3 class="sp">CLUBHOUSE MOOD</h3><span class="mood ${m.cls}">${m.name}</span><span class="gold">${tm}</span></div>
+    <div class="bar mbar" style="margin:6px 0"><i style="width:${tm}%"></i></div>
+    <p class="hint">${note} Wins, big hits and strikeouts lift players. Losses, slumps, bunting your sluggers and yanking a pitcher early drag them down. Mood adds or subtracts up to 6 from a player's ratings.</p></div>`;
+}
 function teamRating() {
   return { bat: Math.round(run.lineup.reduce((a, p) => a + E.ovr(p), 0) / 9), sp: E.ovr(run.pitchers[0]) };
 }
@@ -819,8 +838,10 @@ function screenClub() {
     <div class="px">${Object.keys(E.PLAYS).map(k => { const have = E.hasPlay(run, k); return `<span class="chip ${have ? 't' : 'lockd'}">${have ? '' : 'LOCKED '}${E.PLAYS[k].name}</span>`; }).join('')}</div>
     <div class="sec" id="relichead"><h2>RELICS ${run.relics.length}/${E.relicSlots(run)}</h2><span class="dim" style="font-size:18px">${E.relicSlots(run) < 5 ? '+1 SLOT EVERY 3 WINS' : 'MAX SLOTS'}</span></div>
     <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px"><span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
-    <div class="sec" id="lineuphead"><h2>LINEUP</h2><span class="dim" style="font-size:18px">TAP TWO TO SWAP ORDER</span></div>
-    <div style="display:flex;flex-direction:column;gap:5px">${run.lineup.map((p, i) => playerRow(p, E.POS[i], { cls: sel === i ? 'sel' : '', attr: `data-ln="${i}"` })).join('')}</div>
+    ${moraleHTML()}
+    <div class="sec" id="lineuphead"><h2>LINEUP</h2><div class="seg"><button class="${lineMode === 'order' ? 'on' : ''}" data-lm="order">ORDER</button><button class="${lineMode === 'pos' ? 'on' : ''}" data-lm="pos">POSITIONS</button></div></div>
+    <p class="hint">${lineMode === 'order' ? 'Tap two hitters to swap their spots in the batting order. Dropping a top-4 bat to 6th or lower hurts his morale.' : 'Tap two hitters to swap where they play in the field. Out of position (orange) costs DEF: a lot at C and SS.'}</p>
+    <div style="display:flex;flex-direction:column;gap:5px">${run.lineup.map((p, i) => playerRow(p, posLabel(p, i), { cls: sel === i ? 'sel' : '', attr: `data-ln="${i}"` })).join('')}</div>
     <div class="sec"><h2>PITCHERS</h2></div>
     <div style="display:flex;flex-direction:column;gap:5px">${run.pitchers.map((p, i) => playerRow(p, i === 0 ? 'SP' : 'RP')).join('')}</div>
     <div class="sticky"><button class="btn go" style="width:100%" id="play">PLAY BALL: ${opp.label}</button></div>
@@ -831,10 +852,11 @@ function screenClub() {
   $$('[data-shop]').forEach(b => b.onclick = () => buy(+b.dataset.shop));
   $$('[data-ln]').forEach(b => b.onclick = () => {
     const i = +b.dataset.ln; snd('click');
-    if (sel == null) sel = i; else { if (sel !== i) { const t = run.lineup[sel]; run.lineup[sel] = run.lineup[i]; run.lineup[i] = t; saveRun(); } sel = null; }
+    if (sel == null) sel = i; else { if (sel !== i) { if (lineMode === 'order') E.swapOrder(run, sel, i); else E.swapPositions(run, sel, i); saveRun(); } sel = null; }
     const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
   });
   $('#play').onclick = () => { snd('click'); startGame(); };
+  $$('[data-lm]').forEach(b => b.onclick = () => { lineMode = b.dataset.lm; sel = null; snd('click'); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; });
   $$('[data-tyes]').forEach(b => b.onclick = () => { if (E.acceptOffer(run, +b.dataset.tyes)) { snd('buy'); collectRoster(); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; } });
   $$('[data-tno]').forEach(b => b.onclick = () => { run.trades[+b.dataset.tno].done = true; snd('click'); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; });
   const pb = $('#poach'); if (pb) pb.onclick = () => { snd('click'); poachFlow(); };
@@ -842,6 +864,7 @@ function screenClub() {
   if (run.rewards) T.push(['reward', 'You won, so you get a <span class="y">free pick</span>. Players replace someone on your roster. Training boosts one guy for good.', '#rewards']);
   if (run.mode === 'trade') T.push(['trade', 'Trade Desk: GMs call with offers after every game. You can also poach a player from your <span class="y">next opponent</span>. You get better and they get worse.', '#tradehead']);
   T.push(['playbook', 'You start with a thin <span class="y">PLAYBOOK</span>. Steals, bunts, walks and more show up in the shop as cards. Relic slots grow too: one more every 3 wins.', '#playhead']);
+  T.push(['morale', 'Players have <span class="y">morale</span>. Fired-up players hit and pitch better, slumping ones worse. Win games, give pep talks, and don\'t demote your stars.', '#moralebox']);
   T.push(['club_opp', 'Scouting report on your next opponent. <span class="g">Green</span> means you have the edge. <span class="r">Red chips</span> are their tricks. Plan around them.', '#oppcard']);
   T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits.', '#shophead']);
   T.push(['club_lineup', 'Your lineup. Tap two players to swap them. Top of the order bats most, so stack your best hitters up there.', '#lineuphead']);
@@ -864,7 +887,7 @@ function itemCard(it, i, kind, free) {
   else if (it.t === 'train') { const t = E.TRAINING[it.id]; body = `<div class="nm c">${t.name}</div><div class="d">${t.desc}</div>`; }
   else if (it.t === 'gold') { body = `<div class="nm y">CASH $${it.amt}</div><div class="d">Pocket the money.</div>`; }
   else if (it.t === 'play') { const pl = E.PLAYS[it.id]; body = `<div class="nm g">${pl.name}</div><div class="kind">PLAYBOOK CARD</div><div class="d">${pl.desc}</div>`; }
-  else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? 'HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
+  else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? (p.pos || '') + ' HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
   const tcls = it.p ? 'tier-' + tierOf(it.p) : '';
   return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button></div>`;
 }
@@ -902,7 +925,7 @@ function chooseSlot(o) {
     const kind = p ? (p.kind === 'bat' ? 'bat' : 'pit') : tr.kind;
     const slots = kind === 'bat' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [9, 10, 11];
     const head = p ? `<h3>REPLACE WHO?</h3>${playerRow(p, 'NEW', { cls: 'sel' })}` : `<h3>${tr.name.toUpperCase()}: WHO TRAINS?</h3><p class="dim">${tr.desc}</p>`;
-    const m = modal(`<h2>${p ? 'SIGN' : 'TRAIN'}</h2>${head}<div style="display:flex;flex-direction:column;gap:5px">${slots.map(s => { const q = E.playerAt(run, s); return playerRow(q, s < 9 ? E.POS[s] : (s === 9 ? 'SP' : 'RP'), { attr: `data-s="${s}"` }); }).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
+    const m = modal(`<h2>${p ? 'SIGN' : 'TRAIN'}</h2>${head}<div style="display:flex;flex-direction:column;gap:5px">${slots.map(s => { const q = E.playerAt(run, s); return playerRow(q, s < 9 ? posLabel(q, s) : (s === 9 ? 'SP' : 'RP'), { attr: `data-s="${s}"` }); }).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
     $$('[data-s]', m).forEach(b => b.onclick = () => { closeModal(m); res(+b.dataset.s); });
     $('#x', m).onclick = () => { snd('click'); closeModal(m); res(null); };
   });
@@ -928,14 +951,15 @@ function boardHTML(G) {
 }
 function screenGame() {
   const G = run.G;
-  mount(`<div class="screen" id="gs">
-    <div class="top"><h3 class="sp">${G.oppLabel}: ${G.oppName}</h3>${strikesHTML()}<button class="btn sm" id="set">MENU</button></div>
+  mount(`<div class="screen game" id="gs">
+    <div class="top"><h3 class="sp gtitle">${G.oppLabel}: ${G.oppName}</h3>${strikesHTML()}<button class="btn sm" id="set">MENU</button></div>
     <div class="board" id="board"></div>
-    <div class="fieldwrap" id="fw"><canvas id="field" width="160" height="100"></canvas><div class="hud"><span id="hud-inn"></span><span class="outs" id="hud-outs"></span></div><div id="banner"></div></div>
+    <div class="fieldbox" id="fb"><div class="fieldwrap" id="fw"><canvas id="field" width="160" height="100"></canvas><div class="hud"><span id="hud-inn"></span><span class="outs" id="hud-outs"></span></div><div id="banner"></div></div></div>
     <div class="match"><div class="px" id="m-bat"></div><div class="px" id="m-pit"></div></div>
     <div class="log" id="log"></div>
     <div id="panel"></div>
   </div>`);
+  fitField();
   $('#set').onclick = () => { snd('click'); showSettings(true); };
   Field.mount(); Field.setColors(G.oppColors, G.usColors);
   updateBoard(G); Field.setState(G);
@@ -950,6 +974,15 @@ function screenGame() {
   }) : Promise.resolve();
   intro.then(() => tips([['game_field', 'The sim plays itself. In the <span class="y">TOP</span> of each inning they bat. In the <span class="y">BOTTOM</span> you bat. Every game picks up in the 7th, scoreless: three innings to win it. Under the field: who\'s up, who\'s pitching, and the pitcher\'s <span class="g">gas</span> bar.', '#fw']])).then(() => loop());
 }
+/* the field takes whatever height is left so the whole game screen fits without scrolling */
+let fieldRO = null;
+function fitField() {
+  const fb = $('#fb'), fw = $('#fw'); if (!fb || !fw) return;
+  const size = () => { const r = fb.getBoundingClientRect(); const w = Math.max(120, Math.min(r.width, r.height * 1.6)); fw.style.width = w + 'px'; fw.style.height = (w / 1.6) + 'px'; };
+  size();
+  if (fieldRO) fieldRO.disconnect();
+  if (window.ResizeObserver) { fieldRO = new ResizeObserver(size); fieldRO.observe(fb); } else window.addEventListener('resize', size);
+}
 function updateBoard(G) {
   $('#board').innerHTML = boardHTML(G);
   $('#hud-inn').textContent = (G.half === 'top' ? 'TOP ' : 'BOT ') + G.inn;
@@ -960,8 +993,10 @@ function updateMatch(G, pa) {
   const gasPct = Math.max(0, Math.min(100, Math.round(100 * pa.gas / gasMax)));
   const bat = pa.batter, pit = pa.pitcher;
   const bs = bat.con !== undefined ? `<div class="stats"><span>C <b>${bat.con}</b></span><span>P <b>${bat.pow}</b></span><span>E <b>${bat.eye}</b></span><span>S <b>${bat.spd}</b></span></div>` : '';
-  $('#m-bat').innerHTML = `<div class="lbl">AT BAT</div><div class="nm ${pa.side === 'us' ? 'g' : ''}">${bat.tier ? tierBadge(bat) : ''}${bat.name}</div>${bs}`;
-  $('#m-pit').innerHTML = `<div class="lbl">PITCHING</div><div class="nm ${pa.side === 'opp' ? 'g' : ''}">${pit.tier ? tierBadge(pit) : ''}${pit.name}</div><div class="stats"><span>STF <b>${pit.stf}</b></span><span>CTL <b>${pit.ctl}</b></span></div><div class="gas ${pa.gas <= 0 ? 'low' : ''}"><i style="width:${gasPct}%"></i></div>`;
+  const bm = pa.side === 'us' ? moodChip(bat) : '';
+  $('#m-bat').innerHTML = `<div class="lbl">AT BAT${bm}</div><div class="nm ${pa.side === 'us' ? 'g' : ''}">${bat.tier ? tierBadge(bat) : ''}${bat.name}</div>${bs}`;
+  const pm = pa.side === 'opp' ? moodChip(pit) : '';
+  $('#m-pit').innerHTML = `<div class="lbl">PITCHING${pm}</div><div class="nm ${pa.side === 'opp' ? 'g' : ''}">${pit.tier ? tierBadge(pit) : ''}${pit.name}</div><div class="stats"><span>STF <b>${pit.stf}</b></span><span>CTL <b>${pit.ctl}</b></span></div><div class="gas ${pa.gas <= 0 ? 'low' : ''}"><i style="width:${gasPct}%"></i></div>`;
 }
 function setLog(t) { const l = $('#log'); if (l) l.textContent = t || ''; }
 function situation(G) {
@@ -997,8 +1032,7 @@ function askDecision(G, pa) {
       const nextP = !bat && pa.canPull ? G.t.us.pitchers[G.t.us.pi + 1] : null;
       const tired = !bat && pa.gas <= 0;
       let h = `<div class="panel"><div class="row"><h3 class="sp">${bat ? 'YOU ARE UP: ' + pa.batter.name : 'ON THE MOUND: ' + pa.pitcher.name}</h3>${pa.canClutch ? `<button class="btn sm ${clutch ? 'on' : ''}" id="cl">CLUTCH x${G.clutch}</button>` : '<span class="dim">NO CLUTCH</span>'}</div>
-      <div class="dim" style="font-size:18px">${situation(G)}${tired ? ' <span class="r">ARM IS TIRED!</span>' : ''}</div>
-      <div class="oddshead">${bat ? 'Your odds this at-bat' : 'Their odds against each pitch call'}<span>vs NORMAL</span></div>
+      <div class="situ">${situation(G)}${tired ? ' <span class="r">ARM IS TIRED!</span>' : ''} <span class="dim">${bat ? 'Your odds' : 'Their odds'}, vs NORMAL:</span></div>
       <div class="grid2 appr">${keys.map(k => { const rd = G.bossId ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}${oddsBlock(odds[k], odds.normal, bat, k === 'normal')}</button>`; }).join('')}</div>`;
       const sp = [];
       if (bat) {
@@ -1011,7 +1045,7 @@ function askDecision(G, pa) {
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
         if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">PULL ${nextP.name.split(' ')[1].slice(0, 7).toUpperCase()}<small>STF ${nextP.stf} CTL ${nextP.ctl}</small></button>`);
       }
-      if (sp.length) h += `<div class="grid2">${sp.join('')}</div>`;
+      if (sp.length) h += `<div class="specials">${sp.join('')}</div>`;
       h += '</div>';
       $('#panel').innerHTML = h;
       const cl = $('#cl'); if (cl) cl.onclick = () => { clutch = !clutch; snd('click'); render(); };
@@ -1023,7 +1057,7 @@ function askDecision(G, pa) {
       });
     };
     render();
-    const sc = $('#gs'); if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+
     const T = [];
     if (bat) {
       T.push(['bat', 'Your call, skipper. Each button shows your odds this at-bat: <span class="c">On base</span> (hit or walk), <span class="c">Homer</span>, and <span class="c">Strikeout</span>. The small number is the change from NORMAL: <span class="g">green helps you</span>, <span class="r">orange hurts</span>.', '#panel']);
@@ -1148,6 +1182,6 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.__NO_SW) { navigator.serviceWorker.register('/baseball/sw.js', { scope: '/baseball/' }).catch(() => {}); }
 const saved = store.get('pinetar.run', null);
-if (saved && saved.G) { run = saved; screenTitle(); } else screenTitle();
+if (saved && saved.G) { run = E.normalizeRun(saved); screenTitle(); } else screenTitle();
 window.__pt = { E, get run() { return run; }, screenTitle };
 })();
