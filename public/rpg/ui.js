@@ -174,5 +174,5 @@ var ACTS={
 A.addEventListener('click',function(ev){ var b=ev.target.closest('[data-a]'); if(!b||b.disabled) return; var a=b.getAttribute('data-a'), x=b.getAttribute('data-x'); if(ACTS[a]) ACTS[a](x); });
 if(E.load()){ S=E.G.s; H=S.hero; }
 render();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('/dungeon/sw.js').catch(function(){});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/rpg/sw.js').catch(function(){});
 })();
