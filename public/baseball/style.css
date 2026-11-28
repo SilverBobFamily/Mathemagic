@@ -279,3 +279,5 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .shine{animation:shine 1.2s steps(2) infinite}
 @keyframes shine{50%{filter:brightness(1.35) drop-shadow(0 0 6px #ffcd75)}}
 @media (prefers-reduced-motion:reduce){#banner.slam,.bigshake,.shine{animation:none}#banner.slam{opacity:1}}
+
+.btn.auto{width:100%;margin-top:4px}
