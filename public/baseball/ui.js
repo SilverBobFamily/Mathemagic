@@ -25,6 +25,10 @@ const speedFor = auto => SPEED[auto ? ['fast', 'turbo', 'instant'][SPEEDS.indexO
 const nextSpeed = () => { settings.speed = SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % 3]; settings.fast = settings.speed !== 'normal'; saveSettings(); };
 let meta = Object.assign({ runs: 0, best: 0, titles: 0, bestWins: 0, onboarded: false, tips: {}, tipsOff: false, lastTeam: null, hof: {}, pressure: 0, daily: {}, gauntletBest: 0 }, store.get('pinetar.meta', {}));
 const saveMeta = () => store.set('pinetar.meta', meta);
+meta.trophies = meta.trophies || [];
+/* titles won before the Trophy Case existed still get a trophy */
+while (meta.trophies.length < (meta.titles || 0)) meta.trophies.unshift({ legacy: true });
+if (meta.flix && window.Engine) window.Engine.unlockFlix();
 /* Front Office: owned unlocks + Fans. Players from before this update get Fans for the runs they already played. */
 if (meta.fans == null) { meta.fans = meta.runs * 25 + meta.titles * 100; meta.fo = []; }
 meta.fo = meta.fo || [];
@@ -95,7 +99,9 @@ function beep(seq) {
 }
 const SND = {
   click: [[700, 0.03]], buy: [[600, 0.05], [900, 0.08]], bad: [[150, 0.14, 'sawtooth']],
-  hit: [[440, 0.05], [660, 0.08]], hr: [[523, 0.07], [659, 0.07], [784, 0.07], [1046, 0.22]],
+  hit: [[440, 0.05], [660, 0.08]],
+  slam: [[523, 0.08], [659, 0.08], [784, 0.08], [1046, 0.12], [784, 0.08], [1046, 0.12], [1318, 0.35]],
+  hr: [[523, 0.07], [659, 0.07], [784, 0.07], [1046, 0.22]],
   out: [[220, 0.1, 'triangle']], k: [[320, 0.05], [200, 0.1]], bb: [[500, 0.05]],
   win: [[523, 0.1], [659, 0.1], [784, 0.1], [1046, 0.1], [784, 0.08], [1046, 0.3]],
   lose: [[330, 0.2, 'triangle'], [262, 0.2, 'triangle'], [196, 0.4, 'triangle']],
@@ -279,7 +285,8 @@ const Field = (() => {
         if (u < 0.3) { const t = u / 0.3; lastBall = [80, 62 + (88 - 62) * t, 0]; }
         else lastBall = ballPos(an.ev, (u - 0.3) / 0.7, st.batter);
       }
-      if (an.ev.ball === 'hr' && u > 0.62 && !an.burst) { an.burst = true; burst(an.ev.hrx || 80, 8, 26, ['#ffcd75', '#f4f4f4', '#b13e53', '#73eff7']); }
+      if (an.ev.ball === 'hr' && u > 0.62 && !an.burst) { an.burst = true; burst(an.ev.hrx || 80, 8, 26, ['#ffcd75', '#f4f4f4', '#b13e53', '#73eff7']);
+        if (an.ev.slam) { [20, 50, 80, 110, 140].forEach((x, i) => setTimeout(() => { burst(x, 20 + (i % 2) * 15, 34, ['#ffcd75', '#a7f070', '#73eff7', '#ef7d57', '#f4f4f4']); kick(); }, i * 160)); } }
     }
     items.sort((a, b) => a.y - b.y).forEach(i => i.f());
     if (lastBall) ball(lastBall[0], lastBall[1], lastBall[2]);
@@ -334,6 +341,7 @@ function traitChip(p) {
 }
 function traitDesc(p) { if (!p.trait) return ''; const t = (E.BAT_TRAITS[p.trait] || E.PIT_TRAITS[p.trait]); return `<div class="dim" style="font-size:18px;line-height:1.5">${t.name}: ${t.desc}</div>`; }
 const tierOf = p => p.tier || 'C';
+const ROLE = ['SP', 'RP', 'CL'];
 const tierBadge = p => `<span class="tb tier-${tierOf(p)}" title="${E.TIERS[tierOf(p)].name}">${tierOf(p)}</span>`;
 function moodChip(p) {
   if (!p || p.mor == null) return '';
@@ -372,6 +380,7 @@ function screenTitle() {
       ${has ? `<button class="btn go" id="b-cont">CONTINUE<small>${runLabel(sv)}</small><small>autosaved ${ago(sv.savedAt)}</small></button>` : ''}
       <button class="btn ${has ? '' : 'go'}" id="b-new">${meta.onboarded ? 'NEW RUN' : 'PLAY BALL'}</button>
       <button class="btn gold" id="b-fo">FRONT OFFICE<small>${meta.fans} fans to spend</small></button>
+      <button class="btn" id="b-tro">TROPHY CASE<small>${meta.trophies.length} ${meta.trophies.length === 1 ? 'trophy' : 'trophies'}</small></button>
       <button class="btn" id="b-hof">HALL OF FAME</button>
       <button class="btn" id="b-help">HOW TO PLAY</button>
       <button class="btn" id="b-set">SETTINGS</button>
@@ -380,6 +389,7 @@ function screenTitle() {
   </div>`);
   $('#b-new').onclick = () => { snd('click'); if (has && !confirmNew) { confirmNew = true; $('#b-new').textContent = 'TAP AGAIN: ERASE RUN'; $('#b-new').classList.add('warn'); return; } confirmNew = false; store.del('pinetar.run'); run = null; if (!meta.onboarded) screenIntro(0); else screenModes(); };
   $('#b-hof').onclick = () => { snd('click'); screenHof(); };
+  $('#b-tro').onclick = () => { snd('click'); screenTrophies(); };
   $('#b-fo').onclick = () => { snd('click'); screenFrontOffice(); };
   if (has) $('#b-cont').onclick = () => { snd('click'); run = E.normalizeRun(store.get('pinetar.run', null)); if (!run) return screenTitle(); resume(); };
   $('#b-help').onclick = () => { snd('click'); showHelp(); };
@@ -475,6 +485,7 @@ function screenTeams() {
     snd('buy'); pendingTeam = b.dataset.t; meta.lastTeam = pendingTeam; saveMeta();
     if (pendingMode.mode === 'draft') startDraftDay();
     else if (pendingMode.mode === 'franchise') screenFranchise();
+    else if (pendingMode.mode === 'trade') screenTradeRoster();
     else newDraft();
   });
   $('#back').onclick = () => { snd('click'); screenModes(); };
@@ -577,7 +588,7 @@ function screenSeedPreview(info) {
     <h3>STARTING LINEUP</h3>
     <div style="display:flex;flex-direction:column;gap:5px">${team.lineup.map((p, i) => playerRow(p, team.positions[i])).join('')}</div>
     <h3>PITCHING STAFF</h3>
-    <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, i === 0 ? 'SP' : 'RP')).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, ROLE[i])).join('')}</div>
     <h3>STILL OUT THERE (${team.pool.length})</h3>
     <div class="hof">${team.pool.map(n => `<span class="tier-${(E.TIERS && window.PT_PLAYERS.WHO[n] ? window.PT_PLAYERS.WHO[n].tier : 'C')}">${n}</span>`).join('')}</div>
     <div class="sticky"><button class="btn go" style="width:100%" id="ok">PLAY BALL</button></div>
@@ -585,6 +596,7 @@ function screenSeedPreview(info) {
   $('#back').onclick = () => { snd('click'); screenModes(); };
   $('#ok').onclick = () => {
     snd('buy');
+    if (info.code === 'flix' && !meta.flix) { meta.flix = true; saveMeta(); E.unlockFlix(); }
     run = E.startRun({ key: 'custom', team: { lineup: team.lineup, pitchers: team.pitchers }, relic: team.relic }, info.seed, info.team,
       { mode: 'seeded', code: info.code, namePool: team.pool, dmods: team.dmods });
     collectRoster(); saveRun(); backupRun(); screenClub();
@@ -688,12 +700,29 @@ function screenFranchise() {
     <h3>LINEUP</h3>
     <div style="display:flex;flex-direction:column;gap:5px">${team.lineup.map((p, i) => playerRow(p, posLabel(p, i))).join('')}</div>
     <h3>PITCHING STAFF</h3>
-    <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, i === 0 ? 'SP' : 'RP')).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, ROLE[i])).join('')}</div>
     <div class="grid2"><button class="btn" id="again">SHUFFLE LEGENDS</button><button class="btn go" id="ok">SIGN THEM</button></div>
   </div>`);
   $('#back').onclick = () => { snd('click'); screenTeams(); };
   $('#again').onclick = () => { snd('click'); screenFranchise(); };
   $('#ok').onclick = () => { snd('buy'); screenRelicPick(team, seed, 'Pick a starting relic for the old-timers.'); };
+}
+
+/* ---------- trade desk starting roster ---------- */
+function screenTradeRoster() {
+  const seed = (Math.random() * 2 ** 31) | 0, team = E.makeTradeTeam(seed, pendingTeam), T = E.TEAMS[pendingTeam];
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">${T.nick.toUpperCase()} ROSTER</h2><button class="btn sm" id="back">BACK</button></div>
+    <p class="dim" style="font-size:18px">Guys who really played for the ${E.teamName(pendingTeam)}: one Rare, two Uncommon, the rest grinders. Trade your way up.</p>
+    <h3>LINEUP</h3>
+    <div style="display:flex;flex-direction:column;gap:5px">${team.lineup.map((p, i) => playerRow(p, posLabel(p, i))).join('')}</div>
+    <h3>PITCHING STAFF</h3>
+    <div style="display:flex;flex-direction:column;gap:5px">${team.pitchers.map((p, i) => playerRow(p, ROLE[i])).join('')}</div>
+    <div class="grid2"><button class="btn" id="again">NEW ROSTER</button><button class="btn go" id="ok">SIGN THEM</button></div>
+  </div>`);
+  $('#back').onclick = () => { snd('click'); screenTeams(); };
+  $('#again').onclick = () => { snd('click'); screenTradeRoster(); };
+  $('#ok').onclick = () => { snd('buy'); screenRelicPick(team, seed, 'Pick a starting relic, then work the phones.'); };
 }
 
 /* ---------- starting relic pick (draft day, franchise) ---------- */
@@ -719,8 +748,8 @@ function tradeDeskHTML(opp) {
     if (o.done || !mine || mine.id !== o.give) return '';
     const T = E.TEAMS[o.team];
     return `<div class="px trade"><div class="row"><span class="tsw" style="background:${T.colors[0]};border-color:${T.colors[1]}"></span><h3 class="sp">${T.city.toUpperCase()} ${T.nick.toUpperCase()} CALL</h3></div>
-      <div class="tlabel r">YOU GIVE</div>${playerRow(mine, o.slot < 9 ? posLabel(mine, o.slot) : (o.slot === 9 ? 'SP' : 'RP'))}
-      <div class="tlabel g">YOU GET${o.gold ? ' + $' + o.gold : ''}</div>${playerRow(o.get, o.slot < 9 ? (o.get.pos || E.POS[o.slot]) : (o.slot === 9 ? 'SP' : 'RP'))}
+      <div class="tlabel r">YOU GIVE</div>${playerRow(mine, o.slot < 9 ? posLabel(mine, o.slot) : ROLE[o.slot - 9])}
+      <div class="tlabel g">YOU GET${o.gold ? ' + $' + o.gold : ''}</div>${playerRow(o.get, o.slot < 9 ? (o.get.pos || E.POS[o.slot]) : ROLE[o.slot - 9])}
       <div class="grid2"><button class="btn" data-tno="${i}">PASS</button><button class="btn go" data-tyes="${i}">ACCEPT</button></div></div>`;
   }).join('');
   const used = run.oppTraded === run.stage;
@@ -731,7 +760,7 @@ function tradeDeskHTML(opp) {
 }
 function poachFlow() {
   const opp = E.oppFor(run);
-  const theirs = opp.lineup.map((p, i) => ({ p, idx: i, pos: E.POS[i] })).concat(opp.pitchers.map((p, i) => ({ p, idx: 9 + i, pos: i === 0 ? 'SP' : 'RP' })));
+  const theirs = opp.lineup.map((p, i) => ({ p, idx: i, pos: E.POS[i] })).concat(opp.pitchers.map((p, i) => ({ p, idx: 9 + i, pos: ROLE[i] })));
   const m = modal(`<h2>WHO DO YOU WANT?</h2><p class="dim">From the ${opp.name}:</p><div style="display:flex;flex-direction:column;gap:5px">${theirs.map(x => `<div data-th="${x.idx}" style="cursor:pointer">${playerRow(x.p, x.pos)}</div>`).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
   $('#x', m).onclick = () => { snd('click'); closeModal(m); };
   $$('[data-th]', m).forEach(b => b.onclick = () => { snd('click'); closeModal(m); poachPickMine(+b.dataset.th); });
@@ -741,7 +770,7 @@ function poachPickMine(theirIdx) {
   let sweet = 0;
   const m = modal('');
   const render = () => {
-    const rows = slots.map(s => { const v = E.oppTradeVerdict(run, theirIdx, s, sweet); return `<div data-mine="${s}" style="cursor:pointer;position:relative">${playerRow(E.playerAt(run, s), s < 9 ? E.POS[s] : (s === 9 ? 'SP' : 'RP'))}<span class="verdict ${v.ok ? 'g' : 'r'}">${v.ok ? 'THEY ACCEPT' : 'NEED $' + v.gap + ' MORE'}</span></div>`; }).join('');
+    const rows = slots.map(s => { const v = E.oppTradeVerdict(run, theirIdx, s, sweet); return `<div data-mine="${s}" style="cursor:pointer;position:relative">${playerRow(E.playerAt(run, s), s < 9 ? E.POS[s] : ROLE[s - 9])}<span class="verdict ${v.ok ? 'g' : 'r'}">${v.ok ? 'THEY ACCEPT' : 'NEED $' + v.gap + ' MORE'}</span></div>`; }).join('');
     const target = E.oppTradeVerdict(run, theirIdx, slots[0], 0).theirs;
     m.querySelector('.box').innerHTML = `<h2>WHO GOES BACK?</h2>${playerRow(target, 'GET')}
       <div class="row"><span class="sp" style="font-size:18px">Cash sweetener: <span class="y">$${sweet}</span> (you have $${run.gold})</span><button class="btn sm" id="sm">-</button><button class="btn sm" id="sp">+</button></div>
@@ -778,7 +807,7 @@ function screenDraft() {
       <h3 style="margin-top:4px">TOP HITTERS</h3>
       <div style="display:flex;flex-direction:column;gap:5px">${best.map(p => playerRow(p, p.fpos || E.POS[t.lineup.indexOf(p)])).join('')}</div>
       <h3 style="margin-top:8px">PITCHING STAFF</h3>
-      <div style="display:flex;flex-direction:column;gap:5px">${t.pitchers.map((p, j) => playerRow(p, j === 0 ? 'SP' : 'RP')).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:5px">${t.pitchers.map((p, j) => playerRow(p, ROLE[j])).join('')}</div>
       <button class="btn go" style="width:100%;margin-top:10px" data-pick="${i}">TAKE THIS ROSTER</button></div>`;
     }).join('')}
     <button class="btn" id="again">SHOW ME THREE MORE</button>
@@ -798,6 +827,7 @@ function screenDraft() {
 /* ---------- clubhouse ---------- */
 let sel = null;
 let lineMode = 'order';
+let psel = null;
 function moraleHTML() {
   const club = run.lineup.concat(run.pitchers), tm = E.teamMorale(club);
   const m = E.MOODS.find(x => tm >= x.min);
@@ -842,8 +872,9 @@ function screenClub() {
     <div class="sec" id="lineuphead"><h2>LINEUP</h2><div class="seg"><button class="${lineMode === 'order' ? 'on' : ''}" data-lm="order">ORDER</button><button class="${lineMode === 'pos' ? 'on' : ''}" data-lm="pos">POSITIONS</button></div></div>
     <p class="hint">${lineMode === 'order' ? 'Tap two hitters to swap their spots in the batting order. Dropping a top-4 bat to 6th or lower hurts his morale.' : 'Tap two hitters to swap where they play in the field. Out of position (orange) costs DEF: a lot at C and SS.'}</p>
     <div style="display:flex;flex-direction:column;gap:5px">${run.lineup.map((p, i) => playerRow(p, posLabel(p, i), { cls: sel === i ? 'sel' : '', attr: `data-ln="${i}"` })).join('')}</div>
-    <div class="sec"><h2>PITCHERS</h2></div>
-    <div style="display:flex;flex-direction:column;gap:5px">${run.pitchers.map((p, i) => playerRow(p, i === 0 ? 'SP' : 'RP')).join('')}</div>
+    <div class="sec" id="pithead"><h2>PITCHERS</h2><span class="dim" style="font-size:18px">TAP TWO TO SWAP ROLES</span></div>
+    <p class="hint">SP starts and goes deepest. RP comes in first when he tires. CL closes it out. A starter sent to the bullpen sulks a little.</p>
+    <div style="display:flex;flex-direction:column;gap:5px">${run.pitchers.map((p, i) => playerRow(p, ROLE[i], { cls: psel === i ? 'sel' : '', attr: `data-pp="${i}"` })).join('')}</div>
     <div class="sticky"><button class="btn go" style="width:100%" id="play">PLAY BALL: ${opp.label}</button></div>
   </div>`);
   $('#set').onclick = () => { snd('click'); showSettings(); };
@@ -856,6 +887,11 @@ function screenClub() {
     const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
   });
   $('#play').onclick = () => { snd('click'); startGame(); };
+  $$('[data-pp]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.pp; snd('click');
+    if (psel == null) psel = i; else { if (psel !== i) { E.swapPitchers(run, psel, i); saveRun(); } psel = null; }
+    const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
+  });
   $$('[data-lm]').forEach(b => b.onclick = () => { lineMode = b.dataset.lm; sel = null; snd('click'); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; });
   $$('[data-tyes]').forEach(b => b.onclick = () => { if (E.acceptOffer(run, +b.dataset.tyes)) { snd('buy'); collectRoster(); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; } });
   $$('[data-tno]').forEach(b => b.onclick = () => { run.trades[+b.dataset.tno].done = true; snd('click'); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; });
@@ -925,7 +961,7 @@ function chooseSlot(o) {
     const kind = p ? (p.kind === 'bat' ? 'bat' : 'pit') : tr.kind;
     const slots = kind === 'bat' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [9, 10, 11];
     const head = p ? `<h3>REPLACE WHO?</h3>${playerRow(p, 'NEW', { cls: 'sel' })}` : `<h3>${tr.name.toUpperCase()}: WHO TRAINS?</h3><p class="dim">${tr.desc}</p>`;
-    const m = modal(`<h2>${p ? 'SIGN' : 'TRAIN'}</h2>${head}<div style="display:flex;flex-direction:column;gap:5px">${slots.map(s => { const q = E.playerAt(run, s); return playerRow(q, s < 9 ? posLabel(q, s) : (s === 9 ? 'SP' : 'RP'), { attr: `data-s="${s}"` }); }).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
+    const m = modal(`<h2>${p ? 'SIGN' : 'TRAIN'}</h2>${head}<div style="display:flex;flex-direction:column;gap:5px">${slots.map(s => { const q = E.playerAt(run, s); return playerRow(q, s < 9 ? posLabel(q, s) : ROLE[s - 9], { attr: `data-s="${s}"` }); }).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
     $$('[data-s]', m).forEach(b => b.onclick = () => { closeModal(m); res(+b.dataset.s); });
     $('#x', m).onclick = () => { snd('click'); closeModal(m); res(null); };
   });
@@ -1094,11 +1130,13 @@ async function animate(G, ev, auto) {
   if (label) {
     const bn = $('#banner'); bn.textContent = label; bn.style.color = good ? '#a7f070' : '#ef7d57';
     if (ev.code === 'HR') bn.style.color = good ? '#ffcd75' : '#b13e53';
-    bn.className = ''; void bn.offsetWidth; bn.className = 'show' + (fast ? ' fast' : '');
+    if (ev.slam) { bn.textContent = 'GRAND SLAM!'; bn.style.color = good ? '#ffcd75' : '#b13e53'; }
+    bn.className = ''; void bn.offsetWidth; bn.className = 'show' + (ev.slam ? ' slam' : fast ? ' fast' : '');
   }
   if (ev.type !== 'pull') snd(sound);
-  if (ev.code === 'HR') { const fw = $('#fw'); fw.classList.remove('shake'); void fw.offsetWidth; fw.classList.add('shake'); setTimeout(() => snd('hr'), 250); }
-  await Field.play(ev, sp.anim, G);
+  if (ev.code === 'HR') { const fw = $('#fw'); fw.classList.remove('shake', 'bigshake'); void fw.offsetWidth; fw.classList.add(ev.slam ? 'bigshake' : 'shake'); setTimeout(() => snd(ev.slam ? 'slam' : 'hr'), 250); }
+  await Field.play(ev, ev.slam ? Math.max(sp.anim, 0.9) : sp.anim, G);
+  if (ev.slam) await sleep(900);
   if (ev.type === 'pull') await sleep(sp.pull);
   updateBoard(G);
   await sleep(ev.runs || ev.code === 'HR' ? sp.postRun : sp.post);
@@ -1136,10 +1174,10 @@ async function gameOver(G) {
     if (meta.best >= 9 || run.stage >= 8) { if (!meta.fo.includes('gauntlet')) { meta.fo.push('gauntlet'); run.gauntletUnlocked = true; } }
     if (run.mode === 'season') {
       meta.best = Math.max(meta.best, Math.min(12, run.stage + (run.champion ? 0 : 1)));
-      if (run.champion) { meta.titles++; if ((run.pressure || 0) >= meta.pressure && meta.pressure < 8) { meta.pressure = (run.pressure || 0) + 1; run.unlocked = meta.pressure; } }
-    } else if (run.mode === 'daily') { meta.daily[run.dateKey] = { done: true, wins: run.wins, losses: run.losses, champ: run.champion }; if (run.champion) meta.titles++; }
+      if (run.champion) { meta.titles++; awardTrophy(); if ((run.pressure || 0) >= meta.pressure && meta.pressure < 8) { meta.pressure = (run.pressure || 0) + 1; run.unlocked = meta.pressure; } }
+    } else if (run.mode === 'daily') { meta.daily[run.dateKey] = { done: true, wins: run.wins, losses: run.losses, champ: run.champion }; if (run.champion) { meta.titles++; awardTrophy(); } }
     else if (run.mode === 'gauntlet') { run.newBest = run.wins > meta.gauntletBest; meta.gauntletBest = Math.max(meta.gauntletBest, run.wins); }
-    else { meta.best = Math.max(meta.best, Math.min(12, run.stage + (run.champion ? 0 : 1))); if (run.champion) meta.titles++; }
+    else { meta.best = Math.max(meta.best, Math.min(12, run.stage + (run.champion ? 0 : 1))); if (run.champion) { meta.titles++; awardTrophy(); } }
     saveMeta();
   } else backupRun();
   saveRun();
@@ -1151,11 +1189,43 @@ async function gameOver(G) {
     <button class="btn go" id="x">${run.done ? 'SEE RESULTS' : 'TO THE CLUBHOUSE'}</button>`, m => { $('#x', m).onclick = () => { snd('click'); closeModal(m); run.done ? screenEnd() : screenClub(); }; });
 }
 
+/* ---------- trophy case ---------- */
+let trophyCache = null;
+function trophyIcon() {
+  if (trophyCache) return trophyCache;
+  const cv = document.createElement('canvas'); cv.width = 16; cv.height = 18;
+  const x = cv.getContext('2d'), R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+  R('#b8860b', 2, 1, 12, 1); R('#ffcd75', 3, 2, 10, 6); R('#fff3c4', 4, 3, 2, 4); R('#b8860b', 1, 2, 2, 4); R('#b8860b', 13, 2, 2, 4);
+  R('#ffcd75', 4, 8, 8, 1); R('#ffcd75', 5, 9, 6, 1); R('#e0a840', 7, 10, 2, 3); R('#ffcd75', 5, 13, 6, 1);
+  R('#5d275d', 4, 14, 8, 3); R('#ffcd75', 6, 15, 4, 1);
+  return (trophyCache = cv.toDataURL());
+}
+function awardTrophy() {
+  const best = run.lineup.concat(run.pitchers).reduce((a, p) => (E.ovr(p) > E.ovr(a) ? p : a));
+  const ws = run.history[run.history.length - 1] || {};
+  meta.trophies.push({ at: Date.now(), team: run.team, mode: run.mode, code: run.code || null, pressure: run.pressure || 0, wins: run.wins, losses: run.losses, mvp: best.name, opp: ws.opp || '', score: ws.us != null ? ws.us + '-' + ws.them : '' });
+  run.trophy = true;
+}
+function trophyCard(t) {
+  if (t.legacy) return `<div class="trophy"><img src="${trophyIcon()}" alt=""><div><div class="y">CHAMPIONS</div><div class="dim">Won before the Trophy Case opened.</div></div></div>`;
+  const T = E.TEAMS[t.team] || { city: '', nick: '' }, d = new Date(t.at);
+  const mode = t.mode === 'seeded' ? 'CODE ' + (t.code || '').toUpperCase() : (E.MODES[t.mode] ? E.MODES[t.mode].name : 'SEASON') + (t.pressure ? ' · PRESSURE ' + t.pressure : '');
+  return `<div class="trophy"><img src="${trophyIcon()}" alt=""><div><div class="y">${T.city} ${T.nick}</div><div>${mode}</div>
+    <div class="dim">${t.wins}-${t.losses} · beat the ${t.opp}${t.score ? ' ' + t.score : ''} · MVP ${t.mvp}</div><div class="dim">${d.toLocaleDateString()}</div></div></div>`;
+}
+function screenTrophies() {
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">TROPHY CASE</h2><button class="btn sm" id="back">BACK</button></div>
+    ${meta.trophies.length ? meta.trophies.slice().reverse().map(trophyCard).join('') : `<div class="px center"><img class="trophybig" src="${trophyIcon()}" alt=""><p style="font-size:20px;margin-top:8px">Empty, for now. Win a World Series to put a trophy here. It stays forever.</p></div>`}
+  </div>`);
+  $('#back').onclick = () => { snd('click'); screenTitle(); };
+}
+
 /* ---------- end ---------- */
 function screenEnd() {
   const champ = run.champion;
   mount(`<div class="screen title">
-    <img class="ballbig" src="${ballIcon()}" alt="">
+    ${run.trophy ? `<img class="trophybig shine" src="${trophyIcon()}" alt="World Series trophy"><p class="y" style="font-size:20px">Added to your Trophy Case.</p>` : `<img class="ballbig" src="${ballIcon()}" alt="">`}
     <div class="big">${run.mode === 'gauntlet' ? 'GAUNTLET OVER' : champ ? 'CHAMPIONS!' : 'SEASON OVER'}</div>
     <p class="${champ || run.newBest ? 'g' : 'r'}" style="font-size:23px;line-height:1.4">${run.mode === 'gauntlet' ? 'The ' + E.TEAMS[run.team].nick + ' won ' + run.wins + ' straight-up games.' + (run.newBest ? ' NEW BEST!' : ' Best: ' + meta.gauntletBest + '.') : champ ? 'The ' + E.teamName(run.team) + ' win the World Series. Absolute ballclub.' : (run.stage < 8 ? 'The ' + E.TEAMS[run.team].nick + ' got you fired in game ' + (run.stage + 1) + '.' : 'The ' + E.TEAMS[run.team].nick + ' are out in the ' + E.stageLabel(run, Math.min(run.stage, 11)) + '.')}</p>
     ${run.fansEarned ? `<p class="gold" style="font-size:14px">+${run.fansEarned} FANS</p><p class="dim" style="font-size:18px">Spend them in the Front Office. You have ${meta.fans}.</p>` : ''}
@@ -1167,6 +1237,7 @@ function screenEnd() {
       HOME RUNS <span class="y">${run.stats.hr}</span><br>
       RUNS SCORED <span class="y">${run.stats.runs}</span><br>
       STEALS <span class="y">${run.stats.steals}</span><br>
+      ${run.stats.slams ? `GRAND SLAMS <span class="y">${run.stats.slams}</span><br>` : ''}
       RELICS <span class="y">${run.relics.map(id => E.RELICS[id].name).join(', ')}</span><br>
       BEST PLAYER <span class="y">${(() => { const b = run.lineup.concat(run.pitchers).reduce((a, p) => (E.ovr(p) > E.ovr(a) ? p : a)); return b.name + ' (' + E.TIERS[tierOf(b)].name + ')'; })()}</span>
     </div>

@@ -65,12 +65,219 @@ Object.keys(FRANCHISE).forEach(team => {
 /* Seed rosters: extra players that only some codes use (they still join the main pool) */
 const SEED_PLAYERS = 'bat:Russell Martinn:U|bat:Brett Lawry:C|bat:Corey Koskey:C|bat:Abraham Torro:C|bat:Jason Baye:U|bat:Tyler O\'Neil:U|bat:Bo Naylar:C|bat:Matt Stairz:C|pit:Ryan Dempstar:U|pit:Jeff Franciss:C|pit:James Paxtonn:U|pit:Cal Quantrel:C|pit:John Axfurd:C|pit:Nick Pivettah:C|pit:Rich Hardin:U|pit:Paul Quantril:C|bat:Kenji Jojima:C|bat:Tadahito Iguchy:C|bat:Akinori Iwamora:C|bat:Kazuo Matsuey:C|bat:Kosuke Fukudomi:C|bat:Hideki Matsuy:R|bat:So Taguchy:C|bat:Munetaka Murakame:U|pit:Hideo Nomoh:R|pit:Koji Uehera:U|pit:Shota Imanoga:U|pit:Daisuke Matsuzawa:U|pit:Roki Sasakki:R|bat:Scott Hattenberg:C|bat:Mark Elliss:C|bat:Terrence Longg:C|bat:Chris Singletin:C|bat:Jermaine Dey:U|bat:David Justis:U|bat:Ray Durhamm:C|bat:Jeremy Giambee:C|pit:Chad Bradferd:C|pit:Mark Mulderr:U|pit:Mike Magnant:C|pit:Jim Mecirr:C|pit:Ted Lilley:C|pit:Cory Lidel:C|bat:Jason Varitech:U|bat:Kevin Millarr:C|bat:Mark Bellhorne:C|bat:Bill Muller:C|bat:Orlando Cabrero:U|bat:Johnny Daemon:U|bat:Trot Nixxon:C|bat:Dave Robertz:C|bat:Doug Mientkewicz:C|bat:Pokey Reece:C|pit:Keith Foulk:U|pit:Mike Timlinn:C|pit:Derek Loew:U|pit:Alan Embrey:C|bat:Biz Mackie:U|bat:Buck Leonardo:R|bat:Newt Allan:U|bat:Judy Johnsen:R|bat:Willie Welles:R|bat:Turkey Stearns:R|bat:Cool Papa Belle:R|bat:Martin Dihego:R|bat:Mule Suttle:U|bat:Pop Loyd:R|bat:Ray Dandrige:R|bat:Monte Irvine:R|pit:Bullet Rogann:R|pit:Hilton Smyth:U|pit:Ray Browne:U|pit:Smokey Joe Willams:R|pit:Leon Daye:U|bat:Harrison Baider:U|bat:Zack Geloff:U|bat:Gabe Kaplar:C|bat:Joc Pedersen:U|bat:Rowdy Tellas:C|bat:Kevin Youkilus:R|bat:Hunter Bishopp:C|bat:Alex Dickersen:C|bat:Sam Fould:C|bat:Dalton Guthry:C|bat:Ryan Lavarnwey:C|bat:Mike Liebertal:U|bat:Matt Mervys:C|bat:Al Rosenn:R|bat:Garrett Stubbz:C|pit:Jake Fishmann:C|pit:Max Freid:R|pit:Dean Kremmer:U|pit:Rob Kaminski:C|pit:Jared Schuster:C|pit:Jacob Steinmitz:C|pit:Rob Stocke:C|pit:Steve Stoan:U';
 SEED_PLAYERS.split('|').forEach(r => { const [k, name, tier] = r.split(':'); if (!WHO[name]) { DB[k][tier].push(name); WHO[name] = { kind: k, tier }; } });
+/* More players, each tagged with the franchise he played for. Format per line: TEAM|kind|tier|Name,Name,... */
+const EXTRA = `
+NYY|bat|C|Bucky Dente,Chris Chamblis,Mickey Rivvers,Tony Kubeck,Bobby Richardsen,Lou Pinella
+NYY|bat|U|Graig Nettels,Elston Howerd,Willie Randolf
+NYY|bat|R|Thurman Munsen,Roger Marris
+NYY|pit|U|David Coan,Sparky Lyl
+NYY|pit|C|Clay Holms
+BOS|bat|C|Mike Greenwel,Ellis Burke,Bill Bucknerr,Rick Burlesen
+BOS|bat|U|Dwight Evens,Fred Lynne
+BOS|bat|R|Nomar Garciaparrah
+BOS|pit|R|Luis Tiantt
+BOS|pit|U|Tom Gordan
+BOS|pit|C|Joe Kelley
+BAL|bat|C|Jordan Westberg,Rick Dempsy,Mark Bellanger,Al Bumbrey
+BAL|bat|U|Anthony Santandar
+BAL|pit|U|Felix Bautisto
+BAL|pit|C|Mike Bodicker
+TB|bat|C|Josh Lowee,Rocco Baldeli
+TB|bat|U|Junior Camino
+TB|pit|U|Shane McClanahen
+TB|pit|C|Pete Fairbank
+TOR|bat|C|Pat Bordars,Lloyd Mosby
+TOR|bat|U|Devon Whitte,John Olerude
+TOR|pit|U|Tom Henkey
+TOR|pit|C|Jose Berrioz,Duane Warde
+CWS|bat|C|Ozzie Guilen,Chet Lemmon,Joe Creed,A.J. Pierzinski
+CWS|bat|U|Harold Baynes,Robin Venturra
+CWS|pit|R|Garrett Crochett
+CWS|pit|C|Wilbur Woode
+CLE|bat|C|Carlos Baerg,Travis Hafnerr
+CLE|bat|U|Rocky Colavitto,Grady Sizemor
+CLE|pit|R|Bob Lemmon
+CLE|pit|U|Tanner Bibbee,Sam McDowall
+CLE|pit|C|Charles Nagi
+DET|bat|C|Colt Keyth,Travis Frymann
+DET|bat|U|Norm Kash,Bill Freehen,Willie Hortan
+DET|pit|R|Hal Newhowser
+DET|pit|U|Mickey Lolitch
+KC|bat|C|Amos Otiss,Mike Sweenie,Mike Moustakis
+KC|pit|U|Cole Raggans
+KC|pit|C|Seth Lugoh,Paul Splitorff
+MIN|bat|C|Gary Gaeti,Dan Gladdon,Shane Mackk
+MIN|bat|U|Chuck Knoblock,Royce Luis
+MIN|pit|U|Joe Ryann,Frank Viollah,Rick Aguilerra
+MIN|pit|C|Bailey Obber
+HOU|bat|C|Jim Wynne,Bob Watsen,Brad Ausmuss,Jake Myers
+HOU|bat|U|Cesar Cedenio
+HOU|pit|R|J.R. Richerd
+HOU|pit|C|Hunter Browne,Ryan Pressley
+LAA|bat|C|Brian Downings,Wally Joiner,Zach Netto,Logan O'Hopp
+LAA|bat|U|Bobby Gritch,Don Bayler
+LAA|pit|U|Mark Langstun,Frank Tananah
+ATH|bat|C|Lawrence Butlerr,Brent Rookerr,Joe Rudy,Carney Lansferd,Dave Hendersen
+ATH|bat|U|Bert Campanaris,Sal Bandoh
+ATH|pit|U|Mason Millar,Vida Bleu,Bob Welsh
+SEA|bat|C|Alvin Davies,Dan Willson,J.P. Crawfurd
+SEA|bat|U|Mike Camron
+SEA|pit|U|George Kirbee
+SEA|pit|C|Bryce Millar
+TEX|bat|C|Josh Junge,Rusty Greere,Ruben Sierrah,Pete Incavigla
+TEX|bat|U|Evan Cartter
+TEX|pit|C|Jeff Russel
+ATL|bat|C|Ron Gantt,Terry Pendelton,Javy Lopes,Rafael Furkal,Mark Lemkey
+ATL|bat|U|Michael Harriss II
+ATL|pit|C|Mark Wohlerz,Steve Averee,A.J. Mintor
+MIA|bat|C|Jeff Conyne,Cliff Floyde
+MIA|pit|C|A.J. Burnet,Jesus Luzzardo
+NYM|bat|C|Lenny Dykstrah,Bud Harrelsen,Ed Kranpool
+NYM|bat|U|Rusty Staube
+NYM|pit|U|Ron Darlin,Tug McGrawe,John Francko,Al Lieter
+NYM|pit|C|Sid Fernandes
+PHI|bat|C|Bryson Stot,Alec Bohme,Larry Bowah,Darren Daulten,John Krukk
+PHI|bat|U|Greg Luzinsky,Garry Maddix
+PHI|pit|C|Mitch Williems,Ranger Suares
+WSH|bat|C|Jose Vidrow,Tim Wallack
+WSH|bat|U|C.J. Abramz,James Woode
+WSH|pit|U|Steve Rodgers
+WSH|pit|C|Jeff Reardan,MacKenzie Goar
+CHC|bat|C|Shawon Dunstan,Keith Morland,Jody Davys
+CHC|pit|U|Rick Sutcliff,Justin Steel
+CIN|bat|C|Spencer Steere,T.J. Friedel,Matt McLaine,Cesar Geronimoh
+CIN|bat|U|Ken Griffly Sr.
+CIN|pit|U|Tom Browing
+CIN|pit|C|Nick Lodollo,Andrew Abbot,Rob Dibbel
+MIL|bat|C|Gorman Tomas,Jim Gantnerr,Ben Ogilvie
+MIL|bat|U|Ted Simmonz
+MIL|pit|U|Freddy Peraltta,Brandon Woodrough
+PIT|bat|C|Jason Kendal,Jay Bel
+PIT|bat|U|Oneil Cruise,Bill Madlok,Al Olivier,Bobby Bonila
+PIT|pit|U|John Candelarria
+PIT|pit|C|Mitch Kellar,Jared Joanz,Steve Blas
+STL|bat|C|Tommy Hurr,Edgar Renterria
+STL|bat|U|Ken Boyerr,Curt Floode,Vince Colemen
+STL|pit|U|Joaquin Andujarr
+STL|pit|C|Bob Forsh
+ARI|bat|C|Gabriel Morenno,Lourdes Gurrel,Geraldo Perdommo,Tony Wommack
+ARI|pit|C|Brandon Pfaad,Merrill Kelley
+COL|bat|C|Nolan Joans,Ezequiel Tovarr,Brenton Doil,Ryan McMahan
+COL|pit|C|Pedro Astasio,Jason Jenings
+LAD|bat|C|Ron Ceyy,Davey Lopess,Steve Saxx,Bill Russel,Mike Sciossia,Tommy Davys
+LAD|bat|U|Pedro Guerrera,Maury Willz
+LAD|bat|R|Gil Hodgez
+LAD|pit|U|Ramon Martinex
+LAD|pit|C|Ismael Valdes,Ralph Brancah
+SD|bat|C|Garry Templetin,Wil Meyers
+SD|bat|U|Jackson Merril,Benito Santiagoh
+SD|pit|U|Robert Suares
+SD|pit|C|Andy Benez,Heath Belll
+SF|bat|C|Kevin Mitchel,Jack Clarke,Rich Aurillia,J.T. Sno,Bobby Thompsen
+SF|pit|C|Rod Becke
+NYY|pit|R|Grover Alexandar
+BOS|bat|L|Tris Speakerr
+CWS|bat|R|Eddie Collinz,Shoeless Joe Jacksen
+CLE|bat|R|Nap Lajoy,Lou Boudro
+DET|bat|R|Harry Heilman
+ATH|bat|R|Al Simmonz
+ATH|pit|R|Eddie Plankk,Rube Waddel
+WSH|bat|R|Goose Gosling,Joe Cronen
+PHI|bat|R|Chuck Kline,Dick Allenn
+CHC|bat|R|Hack Willson
+CHC|pit|R|Three Finger Browne
+PIT|bat|R|Arky Vaughn
+SF|pit|R|Carl Hubbel
+CLE|pit|R|Early Wynne
+CIN|pit|R|Kid Nickols
+STL|bat|U|Enos Slauter
+KC|bat|R|Willard Browne
+KC|bat|U|Buck O'Neel,Ted Stronge,Toni Stonne,Dobie Moor,Bonnie Serell
+KC|bat|C|Frank Dunkan
+KC|pit|R|Jose Mendes
+KC|pit|U|Connie Jonson,Chet Brewster
+PIT|bat|R|Jud Willson
+PIT|bat|U|Sam Bankhed,Jimmie Crutchfeld,Vic Harriss
+CWS|bat|R|Pete Hil,Cristobal Torrente
+CWS|bat|U|Jelly Gardener
+CWS|pit|R|Rube Fostre,Bill Forster
+BAL|bat|U|Henry Kimbroe,Lennie Pearsen,Bill Wrighte
+BAL|pit|U|Bill Bird
+PHI|bat|R|Louis Santopp
+PHI|bat|U|Oliver Marcel,Dick Lundee,Gene Bensen
+PHI|pit|U|Nip Winterz
+NYY|bat|U|Spottswood Pole
+NYY|pit|R|Cannonball Redd
+NYM|bat|U|Sol Whyte,Frank Grantt,John Beckwyth
+NYM|pit|U|Max Mannings
+LAD|pit|R|Don Newcomb
+LAD|pit|U|Dan Bankhed
+CLE|bat|U|Sam Jethro,Quincy Troope
+SF|bat|U|Artie Willson,Hank Thomsen
+DET|pit|R|Double Duty Radcliff
+MIA|bat|U|Connie Morgann
+MIA|pit|U|Peanut Johnsonn
+STL|bat|U|Chino Smyth
+`;
+/* Negro Leagues names already in the game, now tagged to their cities too */
+const NLB_TAGS = 'KC:Newt Allan,Bullet Rogann,Hilton Smyth|PIT:Josh Gibsun,Buck Leonardo,Smokey Joe Willams,Ray Browne,Satchel Paage,Oscar Charlstone,Judy Johnsen,Cool Papa Belle|DET:Turkey Stearns|STL:Willie Welles,Mule Suttle|BAL:Biz Mackie|NYM:Leon Daye,Ray Dandrige,Pop Loyd|SF:Monte Irvine|CLE:Larry Dobie|CHC:Martin Dihego';
+EXTRA.trim().split('\n').forEach(line => {
+  const [team, k, tier, names] = line.split('|');
+  names.split(',').forEach(raw => {
+    const name = raw.trim(); if (!name) return;
+    if (!WHO[name]) { DB[k][tier].push(name); WHO[name] = { kind: k, tier }; }
+    if (FR[team] && !FR[team][k].some(x => x.name === name)) FR[team][k].push({ name, tier: WHO[name].tier });
+  });
+});
+NLB_TAGS.split('|').forEach(g => { const [team, names] = g.split(':'); names.split(',').forEach(name => { const w = WHO[name]; if (w && FR[team] && !FR[team][w.kind].some(x => x.name === name)) FR[team][w.kind].push({ name, tier: w.tier }); }); });
+
+const COMMON_TAGS = `CHC:Jason Heywood,Ryan Theriott,Kosuke Fukudomi,Rich Hil,Jeff Samardzija,Kyle Farnsworthe,Willson Contreras,David Dahle,Starlin Castroh,Ian Happe
+KC:Andrew Benintendy,Whit Merrifeld,Alcides Escobedo,Jarrod Dyson,Kelvin Herrera,Jeremy Guthrey,Luke Hochevar
+STL:Nolan Gormen,Skip Schumacker,David Eckstien,Ryan Ludwig,Jon Jaye,Tommy Phamm,Jeff Suppen,Kyle Lohsey,Jason Marquiz,So Taguchy,Placido Polanka
+BOS:Brock Holte,Coco Crispe,Mike Lowel,Kevin Millarr,Mark Bellhorne,Bill Muller,Trot Nixxon,Dave Robertz,Doug Mientkewicz,Pokey Reece,Gabe Kaplar,Jackie Bradly Jr.,Clay Bucholtz,Mike Timlinn,Alan Embrey,Ryan Lavarnwey,Christian Vazquez,Kevin Youkilus,Bronson Arroya
+SF:Mark DeRosy,Gregor Blanko,Angel Pagann,Hunter Pense,Javier Lopezz,Santiago Casillo,Sergio Romoh,Jeremy Affelt,Ryan Vogelsong,Ryan Theriot,Aaron Rowand,Joe Panik,Brandon Belte,Pablo Sandovall,Kevin Mitchel
+MIN:Nick Punta,Tsuyoshi Nishioka,Tony Batista,Matt Garzaa,Kurt Suzukee,Brian Dozier,Eddie Rosario,Jason Kubel
+SEA:Willie Bloomquest,Raul Ibanes,Jose Lopez,Mike Leakee,Kenji Jojima,Dee Gordon,Mitch Haniger,Jesus Montero
+ATL:Jeff Franceur,Gerald Lared,Ender Inciarty,Nick Markakiss,Martin Prado,Brian McCann,Dansby Swansen
+NYM:Endy Chavaz,Kazuo Matsuey,Daniel Murphee,Juan Lagarez,Lucas Dudah,Ike Davish,Wilmer Flores,Jeff Mathiss,R.A. Dickie,Jon Niese,Mike Pelfree,Dillon Gee
+TOR:Reed Johnsen,Eric Hinskey,Aaron Hilll,Yunel Escobarr,Kevin Pillarr,Danny Janson,Ricky Romeroh,Marco Estrada,J.A. Hapt,Brett Lawry,Matt Stairz,Russell Martinn
+LAD:Bengie Molino,Andre Etheir,Juan Pierree,Matt Kemps,Chris Taylor,Rich Hil,Brandon McCarthey,Joe Blanten
+CWS:Scott Podsednick,Tadahito Iguchy,Juan Uribe,A.J. Pierzinski,Adam LaRocha,Gordon Beckham,Avisail Garciaa,Tyler Flowerz,Gavin Floyd,Jose Contreras,John Danks,Bobby Jenks,Matt Thornton,Mark DeRosy
+OAK:Ryan Ludwick
+ATH:Coco Crispe,Josh Reddick,Jed Lowery,Stephen Drewe,Mark Canhaa,Stephen Piscottie,Ramon Laurano,Chris Singletin,Ray Durhamm,Jeremy Giambee,Scott Hattenberg,Mark Elliss,Terrence Longg,Chad Bradferd,Mike Magnant,Jim Mecirr,Ted Lilley,Cory Lidel,Dan Haran,Joe Blanten,Brett Andersen,Sean Doolittle
+COL:Clint Barmez,Chris Iannetty,Ian Desmund,Jamey Carrel,Jhoulys Chacinn,Jeff Franciss,Jason Marquiz,Tony Woltars,Jorge De La Rosaa
+MIA:Gaby Sanchezz,Logan Morrisen,J.T. Realmutto,Josh Willinghem,Ricky Nolascu,Wandy Rodriguas,Jose Fernandex,A.J. Burnet,Edinson Volquiz
+CLE:Asdrubal Cabreja,Jhonny Peraltta,Michael Brantley,Lonnie Chisenhall,Yan Gomas,Roberto Perez,Ubaldo Jiminez,Corey Kluver,Josh Tomlinn,Bryan Shaw,Cody Allen,Jake Westbroke,Fausto Carmona,Brad Ziegler
+DET:Ramon Santiagoh,Brennan Boesh,Ryan Raburne,Austin Jackzon,Delmon Younge,Jhonny Peraltta,Omar Infanto,Alex Avila,James McCann,Rick Porcello,Armando Galarraga,Joaquin Benoit,Phil Coke,Max Scherzar,Anibal Sanchez
+LAA:Erick Aybarr,Chone Figgens,Howie Kendrik,Jered Weavor,Ervin Santano,Joe Saunderz,Kole Calhoun,Peter Bourjoss,Jeff Mathiss,Scot Shields,Brendan Donnelly,Garrett Richards
+TEX:Elvis Andruz,Mitch Morland,David Murphy,Leonys Martine,Robinson Chirinoz,Derek Holland,Matt Harrison,Colby Lewis,Scott Feldmen,Joe Nathon,Neftali Feliz,C.J. Wilson,Darren Oliverr,Tanner Roarke
+PIT:Jose Tabata,Pedro Alvarex,Neil Walk,Garrett Jons,Jordy Mercer,Russell Martinn,Josh Harrison,Starling Marte,Gregory Polanco,Francisco Liriano,Charlie Morton,A.J. Burnet,Paul Maholme,Mark Melancon,Tony Watsen,Jason Grilli,Ryan Doumitt
+MIL:J.J. Hardee,Rickie Weeks,Corey Hart,Nyjer Morgan,Carlos Gomez,Jonathan Lucroi,Martin Maldanado,Scooter Gennett,Hernan Perez,Jean Segurra,Chris Davies,Yovani Gallardoh,Dave Bush,Chris Narveson,Jimmy Nelson,Brandon Kintzlar,LaTroy Hawkinz,Jeremy Jeffress
+SD:Will Venable,Chase Headley,Everth Cabrera,Yonder Alonsa,Cameron Maybyn,Jedd Gyorko,Austin Hedgez,Tyson Ross,Andrew Cashner,Luke Gregerson,Joaquin Benoit,Jake Peevy,Brandon Morrow
+ARI:Mark Reynoldz,Stephen Drewe,Gerardo Parro,Miguel Montero,Chris Young,Justin Uptonn,Ender Inciarty,Wade Mileyy,Ian Kennedy,Daniel Hudson,Brad Zieglar,J.J. Putz,David Peralta,Brandon Webbe
+HOU:Michael Bourne,Hunter Pense,Jason Castrow,Robbie Grossman,Dexter Fowlar,Jake Marisnick,Jose Lobatan,Wandy Rodriguas,Bud Norriss,Lucas Harrell,Brett Myerz,Brad Lidgge,Collin McHugh
+BAL:Adam Jonas,Nick Markakiss,Brian Roberts,Matt Wieters,Chris Davies,J.J. Hardee,Mark Reynoldz,Nolan Reimold,Steve Pearce,Chris Tillmann,Jeremy Guthrey,Brian Matusz,Darren O'Day,Zach Britten,Brad Bergesen,Dylan Bundee,Jake Arieta
+TB:Carlos Penya,B.J. Upton,Ben Zobrest,Kevin Kiermair,Sean Rodriguez,Matt Joyce,Desmond Jennings,Logan Forsythe,Steven Souza,Jason Bartlett,Dioner Navarro,Jeremy Hellicksen,Matt Garzaa,Wade Davus,Andy Sonnanstine,J.P. Howell,Grant Balfour,Fernando Rodnee,Kevin Cash
+NYY:Brett Gardner,Nick Swisher,Melky Cabrerra,Francisco Cervelli,Austin Romine,Eduardo Nunez,Ivan Novah,Phil Hughes,Joba Chamberlain,David Robertson,Adam Warren,Dellin Betancez,Chien-Ming Wang,Jake Westbroke
+PHI:Shane Victorino,Jayson Werthe,Ben Revear,Carlos Ruiz,Pedro Feliz,Freddy Galvis,Cesar Hernandez,Domonic Brown,Kyle Kendrick,Joe Blanton,Jamie Moyar,Brett Myerz,Ryan Madsen,J.C. Romero,Chad Durbin
+WSH:Denard Spann,Wilson Ramos,Danny Espinosa,Michael Morse,Adam LaRocha,Jayson Werthe,Roger Bernadina,Livan Hernan,John Lannan,Jordan Zimmermann,Tanner Roarke,Tyler Clippard,Drew Storen,Craig Stammen,Matt Capps
+CIN:Brandon Phillips,Drew Stubbs,Ryan Hanigan,Devin Mesoraco,Zack Cozart,Billy Hamelton,Todd Frazier,Jay Bruse,Bronson Arroya,Homer Baily,Johnny Cueto,Mike Leakee,Edinson Volquiz,Sean Marshall,Jonathan Broxton
+`;
+COMMON_TAGS.trim().split('\n').forEach(line => { const [team, names] = line.split(':'); if (!FR[team]) return; names.split(',').forEach(n => { const w = WHO[n.trim()]; if (w && !w.flix && !FR[team][w.kind].some(x => x.name === n.trim())) FR[team][w.kind].push({ name: n.trim(), tier: w.tier }); }); });
+/* Movie characters: locked until a player enters the code 'flix', then they join every pool */
+const FLIX = 'bat:L:Roy Hobbz|bat:U:Crash Davys|bat:R:Dottie Hinsen|bat:U:Kelly Leek|bat:C:Roger Dornn|bat:R:Leon Cartter|bat:U:Pedro Cerranno|bat:U:Willie Mays Hays|bat:U:Jimmy Duggan|pit:R:Billy Chappel|pit:R:Nuke LaLoosch|pit:R:Wild Thing Vaughnn|bat:R:Benny the Jet|bat:U:Jake Tayler|bat:C:Ham Portter|bat:C:Moonlight Grahamm|pit:U:Henry Rowengardner|pit:U:Amanda Wurlitzer|pit:R:Steve Nebraskah|pit:R:Bingo Longg';
+const FLIX_LIST = FLIX.split('|').map(r => { const [k, tier, name] = r.split(':'); if (!WHO[name]) WHO[name] = { kind: k, tier, flix: true }; return name; });
+let flixOn = false;
+function unlockFlix() {
+  if (flixOn) return; flixOn = true;
+  FLIX_LIST.forEach(n => { const w = WHO[n]; if (!DB[w.kind][w.tier].includes(n)) DB[w.kind][w.tier].push(n); });
+}
 const TIERS = {
   C: { name: 'COMMON',    short: 'C', color: '#b8c7d4', boost: 0,  trait: 0.12 },
   U: { name: 'UNCOMMON',  short: 'U', color: '#a7f070', boost: 5,  trait: 0.35 },
   R: { name: 'RARE',      short: 'R', color: '#41a6f6', boost: 10, trait: 0.7 },
   L: { name: 'LEGENDARY', short: 'L', color: '#ffcd75', boost: 17, trait: 1 },
 };
-const api = { DB, TIERS, FR, WHO };
+const api = { DB, TIERS, FR, WHO, FLIX_LIST, unlockFlix };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PT_PLAYERS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

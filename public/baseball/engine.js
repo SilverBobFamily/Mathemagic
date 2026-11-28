@@ -25,10 +25,11 @@ const hashSeed = (a, b) => ((a * 2654435761) ^ (b * 40503 + 977)) | 0;
 /* ---------- data ---------- */
 let TAKEN = null; // Set of names already on the team being generated
 let POOL = null;  // names a code game wants to surface in shops and rewards
-function poolPick(h, kind) {
+let POOL_TIER = null; // when set, only names of the tier being generated, and always used if one exists
+function poolPick(h, kind, tier) {
   if (!POOL || !POOL.length) return null;
-  const c = POOL.filter(n => { const w = PDB.WHO[n]; return w && w.kind === kind && !(TAKEN && TAKEN.has(n)); });
-  if (!c.length || !chance(h, 0.6)) return null;
+  const c = POOL.filter(n => { const w = PDB.WHO[n]; return w && w.kind === kind && !(TAKEN && TAKEN.has(n)) && (!POOL_TIER || w.tier === tier); });
+  if (!c.length || (!POOL_TIER && !chance(h, 0.6))) return null;
   const n = pick(h, c); if (TAKEN) TAKEN.add(n);
   return { name: n, tier: PDB.WHO[n].tier };
 }
@@ -267,6 +268,13 @@ const SEEDS = {
     pitchers: ['Curt Schilly', 'Keith Foulk', 'Mike Timlinn'],
     pool: ['Pedro Martinex', 'Tim Wakefeld', 'Derek Loew', 'Bronson Arroya', 'Dave Robertz', 'Doug Mientkewicz', 'Gabe Kaplar', 'Pokey Reece', 'Alan Embrey'],
   },
+  flix: {
+    title: 'SILVER SCREEN ALL-STARS', team: 'CLE', relic: 'rally_cap', dmods: ['juiced'],
+    desc: '20 legends of baseball movies. Juiced balls (homers x1.4), like a Hollywood ending. Entering this code also unlocks all 20 into every future game.',
+    lineup: [['Dottie Hinsen', 'C'], ['Crash Davys', '1B'], ['Kelly Leek', '2B'], ['Roger Dornn', '3B'], ['Leon Cartter', 'SS'], ['Pedro Cerranno', 'LF'], ['Willie Mays Hays', 'CF'], ['Roy Hobbz', 'RF'], ['Jimmy Duggan', 'DH']],
+    pitchers: ['Billy Chappel', 'Nuke LaLoosch', 'Wild Thing Vaughnn'],
+    pool: ['Benny the Jet', 'Jake Tayler', 'Ham Portter', 'Moonlight Grahamm', 'Henry Rowengardner', 'Amanda Wurlitzer', 'Steve Nebraskah', 'Bingo Longg'],
+  },
   nlb: {
     title: 'NEGRO LEAGUES LEGENDS', team: 'KC', relic: 'cleats', dmods: ['speedway'],
     desc: 'The Kansas City Monarchs and the greats of the Negro Leagues, finally getting their due. Fast and fearless (+12 SPD for everyone). Josh Gibsun, Satchel Paage and Oscar Charlstone are out there.',
@@ -412,7 +420,7 @@ function traitChance(traitP, tier) {
 const setPos = (p, pos) => { p.pos = p.fpos = pos; return p; };
 function genBatter(h, q, bias, traitP, tier, fixedName) {
   bias = bias || {}; tier = tier || 'C';
-  if (!fixedName) { const pp = poolPick(h, 'bat'); if (pp) { fixedName = pp.name; tier = pp.tier; } }
+  if (!fixedName) { const pp = poolPick(h, 'bat', tier); if (pp) { fixedName = pp.name; tier = pp.tier; } }
   const bq = q + TIERS[tier].boost;
   const g = k => clamp(Math.round(norm(h, bq + (bias[k] || 0), 8)), 20, 99);
   const p = { id: newId(h), kind: 'bat', tier, name: fixedName || pickName(h, 'bat', tier), con: g('con'), pow: g('pow'), eye: g('eye'), spd: g('spd'), def: g('def'), trait: null, look: ri(h, 1, 999999), pos: rollPos(h), mor: 50 };
@@ -422,7 +430,7 @@ function genBatter(h, q, bias, traitP, tier, fixedName) {
 }
 function genPitcher(h, q, kind, traitP, tier, fixedName) {
   tier = tier || 'C';
-  if (!fixedName) { const pp = poolPick(h, 'pit'); if (pp) { fixedName = pp.name; tier = pp.tier; } }
+  if (!fixedName) { const pp = poolPick(h, 'pit', tier); if (pp) { fixedName = pp.name; tier = pp.tier; } }
   const bq = q + TIERS[tier].boost;
   const g = (m) => clamp(Math.round(norm(h, m, 8)), 20, 99);
   const p = { id: newId(h), kind, tier, name: fixedName || pickName(h, 'pit', tier), stf: g(bq), ctl: g(bq), sta: (kind === 'sp' ? ri(h, 13, 19) : ri(h, 5, 8)) + (tier === 'L' ? 2 : tier === 'R' ? 1 : 0), trait: null, look: ri(h, 1, 999999) };
@@ -499,6 +507,26 @@ function draftRound(seed, round, takenNames) {
 }
 
 /* ---------- trade desk ---------- */
+let TAGGED = null;
+function taggedNames() { if (!TAGGED) { TAGGED = new Set(); Object.values(PDB.FR).forEach(F => F.bat.concat(F.pit).forEach(x => TAGGED.add(x.name))); } return TAGGED; }
+function makeTradeTeam(seed, teamKey) {
+  const h = { rs: hashSeed(seed, 7777) }, F = PDB.FR[teamKey] || PDB.FR.BOS;
+  const tiers = sample(h, ['R', 'U', 'U', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], 12); // shuffled: 9 hitters + 3 arms
+  TAKEN = new Set();
+  const tagged = taggedNames();
+  const named = (kind, tier) => {
+    const c = F[kind].filter(x => x.tier === tier && !TAKEN.has(x.name));
+    if (c.length) { const x = pick(h, c); TAKEN.add(x.name); return x.name; }
+    // franchise ran out at this tier: use a journeyman who isn't tied to another club
+    const g = PDB.DB[kind][tier].filter(n => !tagged.has(n) && !TAKEN.has(n));
+    if (!g.length) return null;
+    const n = pick(h, g); TAKEN.add(n); return n;
+  };
+  const lineup = POS.map((pos, i) => setPos(genBatter(h, 47, null, 0.25, tiers[i], named('bat', tiers[i])), pos));
+  const pitchers = [0, 1, 2].map(j => { const t = tiers[9 + j]; return genPitcher(h, j === 0 ? 48 : 46, j === 0 ? 'sp' : 'rp', 0.3, t, named('pit', t)); });
+  TAKEN = null;
+  return { lineup, pitchers };
+}
 const TV = { C: 0, U: 2, R: 4, L: 8 };
 const tradeValue = p => ovr(p) + TV[p.tier || 'C'];
 function makeTradeOffers(run) {
@@ -556,10 +584,11 @@ function oppFor(run) {
   const quirks = sample(h, Object.keys(QUIRKS), nq);
   const lift = endless ? Math.min(1, st / 30) : st / 24;
   TAKEN = new Set();
+  if (run.mode === 'trade' && PDB.FR[key]) { const F = PDB.FR[key]; POOL = F.bat.concat(F.pit).map(x => x.name); POOL_TIER = true; }
   const bossId = (!endless && st === 11) || (endless && st % 10 === 9) ? 'signs' : null;
   const lineup = POS.map((_, i) => setPos(genBatter(h, S, null, 0, rollTier(h, lift)), POS[i]));
   const pitchers = [genPitcher(h, S + (bossId ? -14 : 3), 'sp', 0, bossId ? 'L' : rollTier(h, lift)), genPitcher(h, S, 'rp', 0, rollTier(h, lift)), genPitcher(h, S - 2, 'rp', 0, rollTier(h, lift))];
-  TAKEN = null;
+  TAKEN = null; POOL = null; POOL_TIER = null;
   ((run.oppSwaps && run.oppSwaps[st]) || []).forEach(sw => { if (sw.idx < 9) lineup[sw.idx] = sw.p; else pitchers[sw.idx - 9] = sw.p; });
   const T2 = TEAMS[run.team];
   const label = endless ? 'GAUNTLET ' + (st + 1) + (boss ? ' BOSS' : '') : stageLabel(run, st);
@@ -746,6 +775,13 @@ function swapOrder(run, i, j) {
   const feel = (p, from, to) => { if (from <= 3 && to >= 5) bumpMor(p, -6, run.relics); else if (from >= 5 && to <= 3) bumpMor(p, 4, run.relics); };
   feel(a, i, j); feel(b, j, i);
   L[i] = b; L[j] = a;
+}
+function swapPitchers(run, i, j) {
+  const P = run.pitchers;
+  if (i === 0 && j !== 0) bumpMor(P[0], -4, run.relics); // demoted from the rotation
+  if (j === 0 && i !== 0) bumpMor(P[j], -4, run.relics);
+  if (i === 0 || j === 0) { const promoted = i === 0 ? P[j] : P[i]; bumpMor(promoted, 4, run.relics); }
+  const t = P[i]; P[i] = P[j]; P[j] = t;
 }
 function swapPositions(run, i, j) {
   const L = run.lineup, a = L[i], b = L[j];
@@ -1233,6 +1269,8 @@ function resolve(G, pa, act) {
   const r = applyOutcome(G, code, b, c.bm, aoo);
   G.bases = r.nb;
   if (code === 'HR' && side === 'us') G.stats.hr++;
+  const slam = code === 'HR' && r.runs === 4;
+  if (slam && side === 'us') { G.stats.slams = (G.stats.slams || 0) + 1; bumpMor(b, 6, G.t.us.relics); }
   { const R = G.t.us.relics;
     if (side === 'us') bumpMor(b, code === 'HR' ? 8 : code === '2B' || code === '3B' ? 4 : code === '1B' || code === 'BB' ? 2 : code === 'K' ? -3 : (code === 'GO' && r.outs === 2) ? -5 : 0, R);
     else bumpMor(p, code === 'K' ? 2 : code === 'HR' ? -6 : code === 'BB' ? -1 : -2 * r.runs, R); }
@@ -1242,6 +1280,7 @@ function resolve(G, pa, act) {
   if (code === 'GO' && r.outs === 2) text = b.name + ' grounds into a double play.';
   if (code === 'GO' && r.moves.some(m => m.to === -1 && m.at === 4)) text += ' Cut down at the plate!';
   if (code === 'FO' && r.runs && r.outs === 1) text = b.name + ' hits a sacrifice fly. Run scores!';
+  if (slam) text = b.name + ' hits a GRAND SLAM! Four runs score!';
   if (mull) text = 'MULLIGAN! ' + text;
   const ball = code === 'K' ? 'k' : code === 'BB' ? 'bb' : code === 'HR' ? 'hr' : code === 'GO' ? 'go' : code === 'FO' ? 'fo' : code === '1B' ? 'single' : code === '2B' ? 'double' : 'triple';
   let read = 0;
@@ -1253,7 +1292,7 @@ function resolve(G, pa, act) {
     const nm = (side === 'us' ? APPR_BAT : APPR_PIT)[o.appr].name;
     if (read >= 2) text += ' They\'re reading ' + nm + ' (' + read + ').';
   }
-  const ev = { type: 'pa', code, text, runs: r.runs, outs: r.outs, moves: r.moves, ball, mulligan: mull, clutch: o.clutch, appr: o.appr, read, prob: { K: pr.K, BB: pr.BB, H: pr.pHit, HR: pr.pHR } };
+  const ev = { type: 'pa', code, text, runs: r.runs, outs: r.outs, moves: r.moves, ball, slam, mulligan: mull, clutch: o.clutch, appr: o.appr, read, prob: { K: pr.K, BB: pr.BB, H: pr.pHit, HR: pr.pHR } };
   return finishPA(G, side, ev, b, p, true);
 }
 
@@ -1274,7 +1313,7 @@ function finishGame(run, G) {
   const res = won ? (run.relics.includes('hypeman') ? 12 : 5) + (G.walkoff ? 4 : 0) : (margin <= -5 ? -10 : -6);
   club.forEach(p => { bumpMor(p, res, run.relics); p.mor = Math.round(morOf(p) + (50 - morOf(p)) * 0.25); });
   run.history.push({ stage: run.stage, opp: G.oppName, us: G.score.us, them: G.score.opp, won });
-  run.stats.hr += G.stats.hr; run.stats.runs += G.stats.runs; run.stats.steals += G.stats.steals;
+  run.stats.hr += G.stats.hr; run.stats.runs += G.stats.runs; run.stats.steals += G.stats.steals; run.stats.slams = (run.stats.slams || 0) + (G.stats.slams || 0);
   run.G = null;
   let gold = 0;
   if (won) {
@@ -1302,6 +1341,7 @@ function allPlayers() {
 }
 
 const api = {
+  makeTradeTeam, swapPitchers, unlockFlix: PDB.unlockFlix, FLIX_LIST: PDB.FLIX_LIST,
   MOODS, moodOf, morOf, teamMorale, outOfPos, teamDef, swapOrder, swapPositions, normalizeRun,
   SEEDS, codeInfo, makeSeedTeam, normCode,
   PLAYS, FRONT_OFFICE, fansFor, relicSlots, relicPack, hasPlay,
