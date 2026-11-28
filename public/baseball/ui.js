@@ -869,6 +869,7 @@ function screenClub() {
     <div class="sec" id="relichead"><h2>RELICS ${run.relics.length}/${E.relicSlots(run)}</h2><span class="dim" style="font-size:18px">${E.relicSlots(run) < 5 ? '+1 SLOT EVERY 3 WINS' : 'MAX SLOTS'}</span></div>
     <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px"><span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
     ${moraleHTML()}
+    <button class="btn gold auto" id="auto">AUTO LINEUP<small>best order, positions and pitching roles</small></button>
     <div class="sec" id="lineuphead"><h2>LINEUP</h2><div class="seg"><button class="${lineMode === 'order' ? 'on' : ''}" data-lm="order">ORDER</button><button class="${lineMode === 'pos' ? 'on' : ''}" data-lm="pos">POSITIONS</button></div></div>
     <p class="hint">${lineMode === 'order' ? 'Tap two hitters to swap their spots in the batting order. Dropping a top-4 bat to 6th or lower hurts his morale.' : 'Tap two hitters to swap where they play in the field. Out of position (orange) costs DEF: a lot at C and SS.'}</p>
     <div style="display:flex;flex-direction:column;gap:5px">${run.lineup.map((p, i) => playerRow(p, posLabel(p, i), { cls: sel === i ? 'sel' : '', attr: `data-ln="${i}"` })).join('')}</div>
@@ -887,6 +888,19 @@ function screenClub() {
     const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
   });
   $('#play').onclick = () => { snd('click'); startGame(); };
+  $('#auto').onclick = () => {
+    snd('buy');
+    const snap = JSON.parse(JSON.stringify({ lineup: run.lineup, pitchers: run.pitchers }));
+    const r = E.autoLineup(run); sel = null; psel = null; saveRun();
+    const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
+    const changes = r.moved + r.posChanged + r.pitChanged;
+    const m = modal(`<h2>AUTO LINEUP</h2>
+      <p style="font-size:19px;line-height:1.4">${changes ? `Batting order: <span class="y">${r.moved}</span> moved. Field: <span class="y">${r.posChanged}</span> new positions (team DEF ${r.def}). Pitching: <span class="y">${r.pitChanged}</span> role changes.` : 'Your lineup was already optimal. Nothing changed.'}</p>
+      ${r.demoted.length ? `<p class="r" style="font-size:18px">Not happy about dropping in the order: ${r.demoted.join(', ')}.</p>` : ''}
+      <div class="grid2"><button class="btn" id="undo">UNDO</button><button class="btn go" id="x">LOOKS GOOD</button></div>`);
+    $('#x', m).onclick = () => { snd('click'); closeModal(m); };
+    $('#undo', m).onclick = () => { snd('click'); run.lineup = snap.lineup; run.pitchers = snap.pitchers; saveRun(); closeModal(m); const yy = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = yy; };
+  };
   $$('[data-pp]').forEach(b => b.onclick = () => {
     const i = +b.dataset.pp; snd('click');
     if (psel == null) psel = i; else { if (psel !== i) { E.swapPitchers(run, psel, i); saveRun(); } psel = null; }

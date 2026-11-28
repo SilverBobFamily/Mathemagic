@@ -776,6 +776,67 @@ function swapOrder(run, i, j) {
   feel(a, i, j); feel(b, j, i);
   L[i] = b; L[j] = a;
 }
+/* ---------- auto lineup ----------
+   Pitchers: best durable arm starts, best stuff closes. Field: exact best defensive assignment.
+   Order: leadoff OBP+speed, 2 contact, 3 best bat, 4 power, then by overall. Uses current mood. */
+const POS_WEIGHT = { C: 1.3, SS: 1.3, '2B': 1.1, CF: 1.1, '3B': 1.0, LF: 0.9, RF: 0.9, '1B': 0.8 };
+function posPenalty(p, pos) { if (pos === 'DH' || p.pos === pos) return 0; if (p.pos === 'DH') return 12; return pos === 'C' || pos === 'SS' ? 15 : 8; }
+function bestFielding(lineup) {
+  // DP over (position index, set of players used): exact optimum, 9 x 512 states
+  const P = POS, n = 9, memo = new Map();
+  const val = (p, pos) => (pos === 'DH' ? 0 : POS_WEIGHT[pos] * (p.def - posPenalty(p, pos)));
+  const go = (k, mask) => {
+    if (k === n) return { v: 0, a: [] };
+    const key = k * 512 + mask; if (memo.has(key)) return memo.get(key);
+    let best = { v: -Infinity, a: null };
+    for (let i = 0; i < n; i++) if (!(mask & (1 << i))) {
+      const r = go(k + 1, mask | (1 << i)), v = val(lineup[i], P[k]) + r.v;
+      if (v > best.v) best = { v, a: [i].concat(r.a) };
+    }
+    memo.set(key, best); return best;
+  };
+  return go(0, 0).a; // a[k] = lineup index playing POS[k]
+}
+function autoLineup(run) {
+  const before = { order: run.lineup.map(p => p.id), fpos: run.lineup.map(p => p.fpos), pit: run.pitchers.map(p => p.id) };
+  const md = p => moodOf(p).mod;
+  // pitchers
+  const P = run.pitchers.slice();
+  const spScore = p => p.stf * 1.4 + p.ctl * 1.1 + (p.sta + (p.trait === 'workhorse' ? 4 : 0)) * 3 + md(p) * 2;
+  const sp = P.reduce((a, p) => (spScore(p) > spScore(a) ? p : a));
+  const rest = P.filter(p => p !== sp);
+  const clScore = p => p.stf * 1.5 + p.ctl * 0.6 + (p.trait === 'closer' ? 15 : 0) + (p.trait === 'fireball' ? 5 : 0) + md(p) * 2;
+  const cl = rest.reduce((a, p) => (clScore(p) > clScore(a) ? p : a));
+  const rp = rest.find(p => p !== cl);
+  const oldSp = run.pitchers[0];
+  run.pitchers = [sp, rp, cl];
+  if (oldSp !== sp) { bumpMor(oldSp, -4, run.relics); bumpMor(sp, 4, run.relics); }
+  // field positions
+  const L = run.lineup, asg = bestFielding(L);
+  asg.forEach((li, k) => { L[li].fpos = POS[k]; });
+  // batting order
+  const bat = p => p.con * 1.2 + p.pow * 1.1 + p.eye * 0.9 + p.spd * 0.2 + md(p) * 3;
+  const pool = L.slice().sort((a, b) => bat(b) - bat(a));
+  const take = (cands, f) => { const x = cands.reduce((a, p) => (f(p) > f(a) ? p : a)); pool.splice(pool.indexOf(x), 1); return x; };
+  const top = () => pool.slice(0, Math.min(pool.length, 5));
+  const o1 = take(top(), p => p.eye + p.con + p.spd * 0.8 + md(p) * 2);
+  const o3 = take(top(), bat);
+  const o4 = take(top(), p => p.pow * 1.4 + p.con * 0.5 + md(p) * 2);
+  const o2 = take(top(), p => p.con + p.eye * 0.7 + md(p) * 2);
+  const o5 = take(top(), p => p.pow + p.con * 0.6);
+  const order = [o1, o2, o3, o4, o5].concat(pool.sort((a, b) => bat(b) - bat(a)));
+  // same morale rules as moving them by hand
+  order.forEach((p, to) => { const from = before.order.indexOf(p.id); if (from <= 3 && to >= 5) bumpMor(p, -6, run.relics); else if (from >= 5 && to <= 3) bumpMor(p, 4, run.relics); });
+  run.lineup = order;
+  return {
+    before,
+    moved: order.filter((p, i) => before.order[i] !== p.id).length,
+    posChanged: order.filter(p => before.fpos[before.order.indexOf(p.id)] !== p.fpos).length,
+    pitChanged: run.pitchers.filter((p, i) => before.pit[i] !== p.id).length,
+    demoted: order.filter((p, to) => before.order.indexOf(p.id) <= 3 && to >= 5).map(p => p.name),
+    def: Math.round(teamDef(order)),
+  };
+}
 function swapPitchers(run, i, j) {
   const P = run.pitchers;
   if (i === 0 && j !== 0) bumpMor(P[0], -4, run.relics); // demoted from the rotation
@@ -1341,7 +1402,7 @@ function allPlayers() {
 }
 
 const api = {
-  makeTradeTeam, swapPitchers, unlockFlix: PDB.unlockFlix, FLIX_LIST: PDB.FLIX_LIST,
+  makeTradeTeam, swapPitchers, autoLineup, bestFielding, unlockFlix: PDB.unlockFlix, FLIX_LIST: PDB.FLIX_LIST,
   MOODS, moodOf, morOf, teamMorale, outOfPos, teamDef, swapOrder, swapPositions, normalizeRun,
   SEEDS, codeInfo, makeSeedTeam, normCode,
   PLAYS, FRONT_OFFICE, fansFor, relicSlots, relicPack, hasPlay,
