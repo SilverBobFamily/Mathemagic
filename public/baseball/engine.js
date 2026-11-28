@@ -282,6 +282,48 @@ const SEEDS = {
     pitchers: ['Bullet Rogann', 'Hilton Smyth', 'Ray Browne'],
     pool: ['Josh Gibsun', 'Satchel Paage', 'Oscar Charlstone', 'Pop Loyd', 'Smokey Joe Willams', 'Ray Dandrige', 'Monte Irvine', 'Larry Dobie', 'Jackie Robinsen', 'Leon Daye'],
   },
+  murderers: {
+    title: "MURDERERS' ROW", team: 'NYY', relic: 'launch', dmods: ['bandbox'],
+    desc: "The 1927 Pinstripes, maybe the best lineup ever assembled. Every park is a bandbox (+8 POW). Herb Pennok is still out there.",
+    lineup: [['Pat Collinz', 'C'], ['Lou Gerig', '1B'], ['Tony Lazzari', '2B'], ['Joe Dugann', '3B'], ['Mark Koenigg', 'SS'], ['Bob Meusell', 'LF'], ['Earle Combes', 'CF'], ['Babe Ruthe', 'RF'], ['Ben Paschall', 'DH']],
+    pitchers: ['Waite Hoit', 'Urban Shoker', 'Wilcy Moor'],
+    pool: ['Herb Pennok', 'Dutch Reuther', 'George Pipgrass', 'Benny Bengo', 'Mike Gazela', 'Cedric Durrst', 'Myles Tomas'],
+  },
+  bigred: {
+    title: 'THE BIG RED MACHINE', team: 'CIN', relic: 'pine_tar', dmods: [],
+    desc: 'The 1975-76 Cincinnati machine: Benchley, Rosey, Morgen, Pereza. The lineup carries a thin rotation. Find arms.',
+    lineup: [['Johnny Benchley', 'C'], ['Tony Pereza', '1B'], ['Joe Morgen', '2B'], ['Pete Rosey', '3B'], ['Dave Concepcian', 'SS'], ['George Fostor', 'LF'], ['Cesar Geronimoh', 'CF'], ['Ken Griffly Sr.', 'RF'], ['Dan Driesen', 'DH']],
+    pitchers: ['Don Gulett', 'Pedro Borbonn', 'Rawly Eastwik'],
+    pool: ['Gary Nolen', 'Jack Billingam', 'Fred Normann', 'Pat Zachary', 'Doug Flinn', 'Merv Rettenmond'],
+  },
+  amazins: {
+    title: "THE AMAZIN' 62s", team: 'NYM', relic: 'rally_cap', dmods: ['smallmkt'],
+    desc: 'The 1962 Metros went 40-120. Small Market: start broke, earn your way. Can you do what they could not? Hard mode.',
+    lineup: [['Choo Choo Colman', 'C'], ['Marv Thronebury', '1B'], ['Charlie Neale', '2B'], ['Felix Mantila', '3B'], ['Elio Chacone', 'SS'], ['Frank Tomas', 'LF'], ['Richie Ashburnn', 'CF'], ['Jim Hickmann', 'RF'], ['Gil Hodgez', 'DH']],
+    pitchers: ['Roger Craigg', 'Al Jacksen', 'Craig Andersen'],
+    pool: ['Jay Hooke', 'Don Zimmerr', 'Hobie Landreth', 'Rod Kanel', 'Ed Kranpool', 'Bob Millar'],
+  },
+  billygoat: {
+    title: 'CURSE BREAKERS', team: 'CHC', relic: 'mulligan', dmods: [],
+    desc: '108 years, one goat, one rain delay. The 2016 Bear Cubs. Mulligan Glove included, because you will need a second chance.',
+    lineup: [['Willson Contreraz', 'C'], ['Anthony Rizzoh', '1B'], ['Javy Baes', '2B'], ['Kris Brynt', '3B'], ['Addison Russel', 'SS'], ['Ben Zobrest', 'LF'], ['Dexter Fowlar', 'CF'], ['Jason Heywood', 'RF'], ['Kyle Schwarbar', 'DH']],
+    pitchers: ['Jon Lestor', 'Kyle Hendrix', 'Aroldis Chapmen'],
+    pool: ['Jake Arieta', 'John Lackie', 'David Rosse', 'Miguel Monterro', 'Hector Rondan', 'Mike Montgomerie'],
+  },
+  aagpbl: {
+    title: 'A LEAGUE OF THEIR OWN', team: 'MIL', relic: 'steal_signs', dmods: ['speedway'],
+    desc: 'The All-American Girls league and the women who broke in. Run everything (+12 SPD). Jackie Mitchel, who struck out Ruth and Gehrig, is still out there.',
+    lineup: [['Pepper Pair', 'C'], ['Dottie Kamenshik', '1B'], ['Sophie Kuris', '2B'], ['Betty Fosse', '3B'], ['Dottie Schroder', 'SS'], ['Doris Samms', 'LF'], ['Joanne Weavor', 'CF'], ['Connie Morgann', 'RF'], ['Toni Stonne', 'DH']],
+    pitchers: ['Jean Fautt', 'Connie Wisnewski', 'Maybelle Blaire'],
+    pool: ['Peanut Johnsonn', 'Jackie Mitchel', 'Mary Pratte', 'Lois Florrich', 'Ila Bordars', 'Kelsie Whitmor'],
+  },
+  brothers: {
+    title: 'BAND OF BROTHERS', team: 'SF', relic: 'veteran', dmods: [],
+    desc: 'Family business: DiMadgios, Arons, Alus, Ripkins, Neikros, Perris, Molinos, Deens and Uptonns. Collect the set.',
+    lineup: [['Bengie Molino', 'C'], ['Tommie Aron', '1B'], ['Bret Boonee', '2B'], ['Aaron Boon', '3B'], ['Cal Ripkin Jr.', 'SS'], ['Felipe Alu', 'LF'], ['Joe DiMadgio', 'CF'], ['Hank Aron', 'RF'], ['Matty Alu', 'DH']],
+    pitchers: ['Gaylord Perri', 'Phil Neikro', 'Joe Neikro'],
+    pool: ['Jim Perri', 'Dom DiMadgio', 'Vince DiMadgio', 'Billy Ripkin', 'Jesus Alu', 'Yadier Molena', 'Jose Molino', 'Paul Deen', 'Dizzy Deen', 'B.J. Uptonn', 'Justin Uptonn'],
+  },
 };
 const normCode = c => String(c || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
 function codeSeed(code) { let h = 2166136261; for (const ch of normCode(code)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h | 0; }
