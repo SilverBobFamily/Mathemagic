@@ -1,0 +1,11 @@
+{
+  "name": "Delve",
+  "short_name": "Delve",
+  "description": "A text-only fantasy dungeon crawler. Classes, gear, d20 combat.",
+  "start_url": "/dungeon/index.html",
+  "scope": "/dungeon/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14110f",
+  "theme_color": "#14110f"
+}
