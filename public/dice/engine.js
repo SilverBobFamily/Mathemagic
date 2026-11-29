@@ -150,12 +150,12 @@ const PIT_TRAITS = {
   fireball:  { name: 'Fireball',  desc: 'Batters strike out on a miss by 7+' },
   sinker:    { name: 'Sinker',    desc: 'Movement die +1 size, more double plays' },
   workhorse: { name: 'Workhorse', desc: '+4 stamina' },
-  closer:    { name: 'Closer',    desc: '+2 AC in the 9th inning' },
+  closer:    { name: 'Closer',    desc: '+2 Stuff in the 9th inning' },
 };
 
 const RELICS = {
   pine_tar:    { name: 'Pine Tar',        price: 5, desc: '+1 to every swing roll.',                         fx: (m, r) => { if (r === 'bat') m.swing += 1; } },
-  radar_gun:   { name: 'Radar Gun',       price: 5, desc: 'Your pitchers: +1 AC.',                           fx: (m, r) => { if (r === 'pit') m.ac += 1; } },
+  radar_gun:   { name: 'Radar Gun',       price: 5, desc: 'Your pitchers: +1 Stuff.',                           fx: (m, r) => { if (r === 'pit') m.ac += 1; } },
   corked_bat:  { name: 'Corked Bat',      price: 6, desc: 'Power die +1 size. Strike out on a miss by 7+.',  fx: (m, r) => { if (r === 'bat') { m.pdie += 1; m.whiff -= 2; } } },
   eye_black:   { name: 'Eye Black',       price: 5, desc: '+2 Eye: enemy pitchers need 2 more on Control.',  fx: (m, r) => { if (r === 'bat') m.eyeR += 2; } },
   gold_glove:  { name: 'Golden Glove',    price: 6, desc: 'Every enemy hit loses 1 damage.',                 fx: (m, r) => { if (r === 'pit') m.dmgRed += 1; } },
@@ -163,12 +163,12 @@ const RELICS = {
   rally_cap:   { name: 'Rally Cap',       price: 6, desc: '+1 swing and +1 damage while trailing.',          fx: (m, r, x) => { if (r === 'bat' && x.trail) { m.swing += 1; m.dmg += 1; } } },
   seeds:       { name: 'Sunflower Seeds', price: 6, desc: '+2 CLUTCH charges every game.' },
   piggy:       { name: 'Piggy Bank',      price: 5, desc: '+3 gold after every win.' },
-  bullpen_cart:{ name: 'Bullpen Cart',    price: 6, desc: 'Relievers: +1 AC, +4 stamina.',                   fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'rp') m.ac += 1; } },
+  bullpen_cart:{ name: 'Bullpen Cart',    price: 6, desc: 'Relievers: +1 Stuff, +4 stamina.',                   fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'rp') m.ac += 1; } },
   launch:      { name: 'Launch Angle',    price: 6, desc: 'Power die +1 size, -1 to every swing.',           fx: (m, r) => { if (r === 'bat') { m.pdie += 1; m.swing -= 1; } } },
   mulligan:    { name: 'Mulligan Glove',  price: 7, desc: 'Once a game, re-roll an out with a runner in scoring position.' },
   stretch:     { name: '7th Inn. Stretch',price: 7, desc: '+1 swing, +1 damage, +1 Eye in the 8th and later.', fx: (m, r, x) => { if (r === 'bat' && x.inn >= 8) { m.swing += 1; m.dmg += 1; m.eyeR += 1; } } },
   cleats:      { name: 'Spiked Cleats',   price: 5, desc: 'Speed die +1 size for every runner.',             fx: (m, r) => { if (r === 'bat') { m.sdie += 1; m.spd += 10; } } },
-  scouting:    { name: 'Scouting Report', price: 6, desc: 'Enemy pitchers: -1 AC.',                          fx: (m, r) => { if (r === 'bat') m.oppAc -= 1; } },
+  scouting:    { name: 'Scouting Report', price: 6, desc: 'Enemy pitchers: -1 Stuff.',                          fx: (m, r) => { if (r === 'bat') m.oppAc -= 1; } },
   stereo:      { name: 'Clubhouse Stereo', price: 5, desc: 'Nobody sulks: morale can\'t drop below STEADY (40).' },
   hypeman:     { name: 'Hype Man',        price: 5, desc: 'Wins give everyone +12 morale instead of +5.' },
   veteran:     { name: 'Veteran Leader',  price: 6, desc: 'All morale losses are cut in half.' },
@@ -176,10 +176,10 @@ const RELICS = {
 };
 
 const QUIRKS = {
-  ace:      { name: 'Ace Starter',    desc: 'Starting pitcher +2 AC.',               fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'sp') m.ac += 2; } },
+  ace:      { name: 'Ace Starter',    desc: 'Starting pitcher +2 Stuff.',               fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'sp') m.ac += 2; } },
   sluggers: { name: 'Sluggers',       desc: 'Power die +1 size.',                    fx: (m, r) => { if (r === 'bat') m.pdie += 1; } },
   speed:    { name: 'Speed Demons',   desc: 'Speed die +1 size, take extra bases.',  fx: (m, r) => { if (r === 'bat') { m.sdie += 1; m.spd += 15; } } },
-  lockdown: { name: 'Lockdown Pen',   desc: 'Relievers +2 AC.',                      fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'rp') m.ac += 2; } },
+  lockdown: { name: 'Lockdown Pen',   desc: 'Relievers +2 Stuff.',                      fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'rp') m.ac += 2; } },
   tight_d:  { name: 'Tight Defense',  desc: 'Your hits lose 1 damage.',              fx: (m, r) => { if (r === 'pit') m.dmgRed += 1; } },
   contact:  { name: 'Contact Club',   desc: '+1 swing, strike out only on a miss by 10+.', fx: (m, r) => { if (r === 'bat') { m.swing += 1; m.whiff += 1; } } },
   hot:      { name: 'Hot Streak',     desc: '+1 swing, +1 Eye.',                     fx: (m, r) => { if (r === 'bat') { m.swing += 1; m.eyeR += 1; } } },
@@ -452,7 +452,7 @@ const DAILY_MODS = {
   deep:     { name: 'Deep Pockets',        desc: 'Start with $12, shop prices +1.' },
   oldtimers:{ name: 'Old-Timers Day',      desc: 'Legends show up 3x as often.' },
   speedway: { name: 'Speedway',            desc: 'Speed die +1 size for every runner.' },
-  aces:     { name: 'Year of the Pitcher', desc: '+1 AC for every pitcher.' },
+  aces:     { name: 'Year of the Pitcher', desc: '+1 Stuff for every pitcher.' },
 };
 function buildCfg(mode, pressure, dmods, perks) {
   const P = mode === 'season' ? (pressure || 0) : 0;
@@ -841,11 +841,27 @@ function resolveEvent(run, idx) {
 
 function makeTraining(h, n) { return sample(h, Object.keys(TRAINING), n); }
 function rosterNames(run) { return new Set(run.lineup.concat(run.pitchers).map(p => p.name)); }
+/* Hold a shop item you can't afford yet. It survives rerolls and new shops, but costs $1 more every game you hold it. */
+const HOLD_MAX = 2;
+function toggleHold(run, i) {
+  const it = run.shop && run.shop[i]; if (!it || it.sold) return false;
+  if (it.held) { it.held = false; return true; }
+  if (run.shop.filter(x => x.held && !x.sold).length >= HOLD_MAX) return false;
+  it.held = true; it.heldFor = it.heldFor || 0; return true;
+}
+function heldItems(run) {
+  return (run.shop || []).filter(x => x.held && !x.sold && !(x.t === 'relic' && run.relics.includes(x.id)) && !(x.t === 'play' && run.plays && run.plays.includes(x.id)));
+}
 function makeShop(run) {
+  const keep = heldItems(run);
+  return keep.concat(makeShopFresh(run, keep));
+}
+function makeShopFresh(run, keep) {
   const h = run;
   TAKEN = rosterNames(run); POOL = run.namePool || null;
+  (keep || []).forEach(x => { if (x.p) TAKEN.add(x.p.name); });
   const q = stageQuality(run.stage);
-  const owned = new Set(run.relics);
+  const owned = new Set(run.relics.concat((keep || []).filter(x => x.t === 'relic').map(x => x.id)));
   const relicPool = Object.keys(RELICS).filter(k => !owned.has(k) && relicPack(k) <= (cfgOf(run).relicPack || 0));
   const items = [];
   const cfg = cfgOf(run), up = cfg.priceUp, lift = Math.min(1, run.stage / 16), lx = cfg.legendX;
@@ -859,7 +875,7 @@ function makeShop(run) {
     const p2 = !wantArm ? genBatter(h, q, null, 0.4, rollTier(h, lift2, lx)) : genPitcher(h, q, chance(h, 0.45) ? 'sp' : 'rp', 0.5, rollTier(h, lift2, lx));
     items.push({ t: p2.kind === 'bat' ? 'bat' : 'pit', p: p2, price: playerPrice(p2, run.stage) + up });
   }
-  const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k));
+  const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k) && !(keep || []).some(x => x.t === 'play' && x.id === k));
   if (lockedPlays.length) { const id = pick(h, lockedPlays); items.push({ t: 'play', id, price: 4 + up }); }
   makeTraining(h, nTrain).forEach(id => items.push({ t: 'train', id, price: (TRAINING[id].cost || 3) + up }));
   TAKEN = null; POOL = null;
@@ -1064,7 +1080,7 @@ const APPR_BAT = {
 };
 const APPR_PIT = {
   normal: { name: 'NORMAL', hint: 'Balanced', dice: 'straight up' },
-  attack: { name: 'ATTACK', hint: 'More K, more HR', dice: '+2 AC, Move die -1' },
+  attack: { name: 'ATTACK', hint: 'More K, more HR', dice: '+2 Stuff, Move die -1' },
   nibble: { name: 'NIBBLE', hint: 'Walks, soft contact', dice: 'Move die +1, -2 Control' },
 };
 
@@ -1129,6 +1145,18 @@ function abSpec(G, side, o) {
   S.whiff = Math.max(4, S.whiff);
   return S;
 }
+/* what each roll needs on the die (the d20 face), for the buttons */
+function abNeeds(S) {
+  return {
+    hit: clamp(S.ac - S.swing, 2, 20),            // solid contact on this or better (a 20 always connects)
+    k: clamp(S.ac - S.whiff - S.swing, 1, 19),    // strikeout on this or lower (a 1 always whiffs)
+    ctl: clamp(S.dc - S.ctl, 2, 20),              // pitcher throws a strike on this or better
+    adv: S.sA > 0 && !S.sD, dis: S.sD > 0 && !S.sA, pAdv: S.pAdv, insp: S.insp,
+    pdie: S.pdie, mdie: S.mdie, dmg: S.dmg + 1, hrAt: S.hrAt,
+  };
+}
+function stealNeed(G) { const s = stealSpec(G); return s ? { need: s.dc - s.mod, die: DIE_NAME[s.sd], third: s.i === 1 } : null; }
+function buntNeed(G) { const s = buntSpec(G); return { need: clamp(s.dc - s.mod, 2, 20) }; }
 const advOf = (a, d) => [a > 0 && d === 0, d > 0 && a === 0];
 /* damage after contact -> hit type. D <= 0 is a hard-hit out. */
 function hitFromDamage(D, S) { return D <= 0 ? 'HO' : D >= S.hrAt ? 'HR' : D >= DBL_AT ? '2B' : '1B'; }
@@ -1599,6 +1627,7 @@ function finishGame(run, G) {
   if (!isEndless(run) && run.stage >= TOTAL_STAGES) { run.done = true; run.champion = true; run.phase = 'over'; return info; }
   run.phase = 'club'; run.rerolls = 0;
   run.rewards = won ? makeRewards(run) : null;
+  heldItems(run).forEach(x => { x.price += 1; x.heldFor = (x.heldFor || 0) + 1; });
   run.shop = makeShop(run);
   if (run.mode === 'trade') run.trades = makeTradeOffers(run);
   maybeEvent(run);
@@ -1622,6 +1651,7 @@ const api = {
   RELICS, QUIRKS, TRAINING, ARCH, BAT_TRAITS, PIT_TRAITS, APPR_BAT, APPR_PIT, POS, STAGE_LABELS, TOTAL_STAGES, MAX_LOSSES, GAME_LEN,
   newDraft, startRun, oppFor, makeShop, makeRewards, rerollShop, placePlayer, applyTraining, addRelic, playerAt, finishGame,
   newGame, nextPA, resolve, preview, stealProb, buntProb, curPitcher, gasOf, ovr, playerPrice,
+  abNeeds, stealNeed, buntNeed, toggleHold, HOLD_MAX,
   DIE, DIE_NAME, DIE_MAX, scoreOf, modOf, profOf, abSpec, abDist, rollAB, giveDice, gainXP, xpNeed, spendPoint, autoSpend, inspDie, BAT_STATS, PIT_STATS, BASE_AC, BASE_DC, WHIFF, HR_AT, DBL_AT, TRIPLE_SPD, STRETCH_SPD,
   rf, ri, pick, chance, hashSeed,
 };
