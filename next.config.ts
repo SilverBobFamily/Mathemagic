@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return [
+      { source: '/rpg', destination: '/rpg/index.html' },
+      { source: '/rpg/', destination: '/rpg/index.html' },
+    ];
+  },
 };
 
 export default nextConfig;
