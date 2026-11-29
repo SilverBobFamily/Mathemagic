@@ -36,3 +36,6 @@ h3{font-family:var(--fh);font-size:16px;color:var(--ember);text-transform:upperc
 .stat{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center}
 .stat div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 0}
 .stat b{display:block;font-size:18px}.stat span{font-size:11px;color:var(--dim)}
+/* buttons inside rows share space instead of each taking 100% */
+.row>.btn{width:auto;flex:1 1 0}
+.row>.sp+.btn{flex:0 0 auto;min-width:76px}
