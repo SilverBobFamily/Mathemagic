@@ -350,18 +350,50 @@ function trapCheck(){
   if (!ok){ dm=d(2+G.s.floor,6); if (hasFeat(h,'evasion')) dm=Math.floor(dm/2); h.hp=Math.max(1,h.hp-dm); }
   save(); return {roll:r,bonus:bonus,dc:dc,ok:ok,dmg:dm};
 }
-function pickEvent(){ return pick(Dd.EVENTS); }
+function shuffle(a){ for (var i=a.length-1;i>0;i--){ var j=Math.floor(R.rng()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+var seenRiddles={};
+function riddleEvent(){
+  var pool=Dd.RIDDLES.filter(function(r,i){ return !seenRiddles[i]; });
+  if (!pool.length){ seenRiddles={}; pool=Dd.RIDDLES; }
+  var r=pick(pool); seenRiddles[Dd.RIDDLES.indexOf(r)]=1;
+  var opts=shuffle([r.a].concat(r.w)).map(function(t){ return riddleOpt(t,t===r.a); });
+  opts.push({l:'Walk away', ok:'You leave the riddle unanswered. It will wait. They always do.'});
+  return { t:r.who, txt:r.q+' Guess wrong and it will bite.', opts:opts };
+}
+function riddleOpt(text,right){ return {l:text, right:right, ok:'Correct. The way opens and a reward drops at your feet.', fx:pick(Dd.RIDDLE_REWARDS), fail:'Wrong! A burst of force slams into you.', fx2:'dmg:8'}; }
+function numberLock(){
+  var kind=Math.floor(R.rng()*5), a=2+Math.floor(R.rng()*6), s, ans;
+  var d1=2+Math.floor(R.rng()*5), d2=1+Math.floor(R.rng()*4);
+  if (kind===0){ s=[a,a+d1,a+2*d1,a+3*d1,a+4*d1]; ans=a+5*d1; }
+  else if (kind===1){ var m=2+Math.floor(R.rng()*2); s=[a,a*m,a*m*m,a*m*m*m]; ans=a*m*m*m*m; }
+  else if (kind===2){ s=[1,4,9,16,25]; ans=36; var o=Math.floor(R.rng()*3); s=s.map(function(x){return x+o;}); ans+=o; }
+  else if (kind===3){ s=[a,a+1,2*a+1,3*a+2,5*a+3]; ans=8*a+5; }
+  else { s=[a]; for (var i=0;i<5;i++) s.push(s[i]+(i%2?d2:d1)); ans=s[5]+d1; s=s.slice(0,5); ans=s[4]+(4%2?d2:d1); }
+  var wrong=[ans+1,ans-1,ans+d1,ans*2,ans+2,ans-2].filter(function(x){return x!==ans&&x>0;});
+  var seen={}, w=[]; wrong.forEach(function(x){ if(!seen[x]&&w.length<3){ seen[x]=1; w.push(x); } });
+  while (w.length<3){ var x=ans+3+w.length; w.push(x); }
+  var opts=shuffle([ans].concat(w)).map(function(n){ return riddleOpt(String(n),n===ans); });
+  opts.push({l:'Walk away', ok:'The runes dim. Not today.'});
+  return { t:'The Number Lock', txt:'Glowing runes circle a sealed door: '+s.join(', ')+', ... Which rune completes the sequence? A wrong guess shocks you.', opts:opts };
+}
+function pickEvent(){
+  var r=R.rng();
+  if (r<0.3) return riddleEvent();
+  if (r<0.45) return numberLock();
+  return pick(Dd.EVENTS);
+}
 function eventOpt(opt){
   var h=G.s.hero, s=G.s, res={ok:true,txt:'',roll:null};
   if (opt.cost){ if (s.gold<opt.cost) return {ok:false,txt:'Not enough gold.',blocked:true}; s.gold-=opt.cost; }
   if (opt.item){ if (!s.inv[opt.item]) return {ok:false,txt:'You have none of those.',blocked:true}; s.inv[opt.item]--; }
   var good=true;
+  if (opt.right!==undefined) good=!!opt.right;
   if (opt.chk){
     var ab=opt.chk[0], dc=opt.chk[1]+Math.floor(s.floor/2), r=d20(), b=m(h,ab)+((h.race==='elf'&&false)?2:0)+(Dd.CLASSES[h.cls].saves.indexOf(ab)>=0?Dd.prof(h.lvl):0)+(h.cls==='rogue'&&(ab==='DEX'||ab==='INT'||ab==='CHA')?Dd.prof(h.lvl):0);
     good=r+b>=dc; res.roll=ab+' check: '+r+sgn(b)+'='+(r+b)+' vs DC '+dc+(good?' - success':' - fail');
   }
   var fx=good?opt.fx:opt.fx2; res.txt=(good?opt.ok:(opt.fail||'Nothing happens.'));
-  if (fx) applyFx(fx,res);
+  if (fx) fx.split(',').forEach(function(f){ applyFx(f,res); });
   save(); return res;
 }
 function applyFx(fx,res){
@@ -381,7 +413,7 @@ function dungeonShopStock(){ var l=[]; ['potion','greater','bomb','elixir'].forE
 root.E={ R:R,d:d,d20:d20,newHero:newHero,m:m,gear:gear,maxHp:maxHp,ac:ac,atkBonus:atkBonus,spellDC:spellDC,spellMod:spellMod,spellAtk:spellAtk,initBonus:initBonus,stat:stat,hasFeat:hasFeat,
   G:G,fresh:fresh,save:save,load:load,wipe:wipe,say:say,addXp:addXp,xpToNext:xpToNext,knownSpells:knownSpells,equip:equip,unequip:unequip,sell:sell,sellVal:sellVal,buyGear:buyGear,buyItem:buyItem,
   shopStock:shopStock,innCost:innCost,longRest:longRest,shortRest:shortRest,floorInfo:floorInfo,enterFloor:enterFloor,genDoors:genDoors,DOOR:DOOR,resolveDoor:resolveDoor,startFight:startFight,
-  playerAct:playerAct,alive:alive,target:target,setTarget:setTarget,afterFight:afterFight,treasure:treasure,trapCheck:trapCheck,pickEvent:pickEvent,eventOpt:eventOpt,descend:descend,toTown:toTown,
+  playerAct:playerAct,alive:alive,target:target,setTarget:setTarget,afterFight:afterFight,treasure:treasure,trapCheck:trapCheck,pickEvent:pickEvent,riddleEvent:riddleEvent,numberLock:numberLock,eventOpt:eventOpt,descend:descend,toTown:toTown,
   dungeonShopStock:dungeonShopStock,pickMonsters:pickMonsters};
 if (typeof module!=='undefined') module.exports=root.E;
 })(typeof window!=='undefined'?window:global);

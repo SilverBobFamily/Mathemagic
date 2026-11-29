@@ -168,10 +168,6 @@ D.EVENTS = [
     opts:[ {l:'Share a potion', item:'potion', ok:'She gifts you a trinket and thanks you with a tear.', fx:'loot'},
            {l:'Question her (CHA DC 12)', chk:['CHA',12], ok:'She whispers a secret route. +120 XP.', fx:'xp:120', fail:'She says nothing useful and bites you. 3 damage.', fx2:'dmg:3'},
            {l:'Walk on', ok:'You feel mildly bad.'} ] },
-  { t:'The Riddling Sphinx Cat', txt:'A sphinx-cat sits on a pedestal. "What is always coming but never arrives?"',
-    opts:[ {l:'"Tomorrow" (INT DC 11)', chk:['INT',11], ok:'The cat purrs and drops gold.', fx:'gold:90', fail:'Wrong. It swats you. 4 damage.', fx2:'dmg:4'},
-           {l:'Pet the cat (CHA DC 13)', chk:['CHA',13], ok:'It allows it. Blessing granted.', fx:'fullheal', fail:'It does not allow it. 3 damage.', fx2:'dmg:3'},
-           {l:'Ignore it', ok:'It watches you leave with contempt.'} ] },
   { t:'Mushroom Garden', txt:'Glowing mushrooms in every color. One of them is definitely edible.',
     opts:[ {l:'Eat the blue one (CON DC 12)', chk:['CON',12], ok:'Delicious. Heal 15 HP.', fx:'heal:15', fail:'Poison. Take 7 damage.', fx2:'dmg:7'},
            {l:'Harvest for sale (WIS DC 12)', chk:['WIS',12], ok:'You bag valuable spores. +70 gold.', fx:'gold:70', fail:'You grab the wrong ones. Nothing.'},
@@ -181,6 +177,24 @@ D.EVENTS = [
            {l:'Jump across (DEX DC 12)', chk:['DEX',12], ok:'Nailed it.', fail:'You fall short. Take 8 damage.', fx2:'trap:8'},
            {l:'Search for a bypass (WIS DC 13)', chk:['WIS',13], ok:'A hidden door. Nice.', fx:'gold:40', fail:'You find the bypass is also trapped. 6 damage.', fx2:'trap:6'} ] }
 ];
+
+
+/* Riddles: one right answer, three plausible wrong ones. Shuffled at runtime. Wrong answers hurt; walking away is free but pays nothing. */
+D.RIDDLES = [
+  {who:'A sphinx-cat on a pedestal', q:'"I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?"', a:'An echo', w:['A ghost','A whisper','A shadow']},
+  {who:'A sphinx-cat on a pedestal', q:'"The more of me you take, the more you leave behind. What am I?"', a:'Footsteps', w:['Memories','Gold coins','Breath']},
+  {who:'A stone face in the wall', q:'"I have cities but no houses, mountains but no trees, water but no fish. What am I?"', a:'A map', w:['A painting','A dream','A storybook']},
+  {who:'A stone face in the wall', q:'"I am not alive, but I grow. I have no lungs, but I need air. I have no mouth, but water kills me. What am I?"', a:'Fire', w:['Ivy','Mold','A storm cloud']},
+  {who:'A sphinx-cat on a pedestal', q:'"What has a mouth but never talks, a bed but never sleeps, and runs but never walks?"', a:'A river', w:['A horse','A clock','A snake']},
+  {who:'A grinning skull', q:'"The one who makes me sells me. The one who buys me never uses me. The one who uses me never knows. What am I?"', a:'A coffin', w:['A sword','A poison','A crown']},
+  {who:'A grinning skull', q:'"I am tall when I am young and short when I am old. What am I?"', a:'A candle', w:['A tree','A tower','A river']},
+  {who:'A stone face in the wall', q:'"What gets wetter the more it dries?"', a:'A towel', w:['A bucket','A cloud','A well']},
+  {who:'A sphinx-cat on a pedestal', q:'"What has keys but no locks, space but no room, and lets you enter but never go in?"', a:'A keyboard', w:['A music box','A treasure chest','A castle']},
+  {who:'A grinning skull', q:'"Forward I am heavy. Backward I am not. What am I?"', a:'The word "ton"', w:['A boulder','An anchor','A coffin lid']},
+  {who:'A sphinx-cat on a pedestal', q:'"Feed me and I live. Give me water and I die. What am I?"', a:'Fire', w:['A plant','A fish','A cat']},
+  {who:'A stone face in the wall', q:'"A man looks at a portrait and says: Brothers and sisters I have none, but that man\'s father is my father\'s son. Who is in the portrait?"', a:'His son', w:['Himself','His father','His nephew']}
+];
+D.RIDDLE_REWARDS = ['gold:90','xp:150','loot','gold:50,xp:80'];
 
 D.LOOT = function(floor){ // pick rarity by floor
   var r=Math.random(), rar=0;

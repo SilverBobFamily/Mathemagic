@@ -1,4 +1,4 @@
-const V = 'delve-v2';
+const V = 'delve-v3';
 const FILES = ['index.html', 'style.css', 'data.js', 'engine.js', 'ui.js', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
