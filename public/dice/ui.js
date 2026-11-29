@@ -410,7 +410,7 @@ let confirmNew = false;
 
 function showHelp() {
   modal(`<h2>HOW TO PLAY</h2><div class="help">
-  <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls d20 + CON + proficiency vs the pitcher's AC (${E.BASE_AC} + STF + proficiency). Hit it and the ball is struck hard. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 is a CRIT: double the Power dice.<br>3. <span class="c">DAMAGE</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (3 can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run. 0 or less is a hard-hit out.</p>
+  <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls a d20. The button tells you what he needs: his CON and level against the pitcher's STUFF and level. Make it and the ball is struck hard. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 is a CRIT: double the Power dice.<br>3. <span class="c">DAMAGE</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (3 can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run. 0 or less is a hard-hit out.</p>
   <p><span class="y">SCORES:</span> stats are 5E-style scores. 10 is average, 20 is the max. Every 2 points over 10 is +1 to the roll (12 = +1, 14 = +2).</p>
   <p><span class="y">DICE GROW:</span> Power, Speed and Movement dice go d4, d6, d8, d10, d12, 2d8. Commons start on a d4, Legends on a d10. Coaches in the shop and level-ups make them bigger.</p>
   <p><span class="y">LEVELS:</span> players earn XP for playing, winning, homers and crits. Every level-up is a point: +1 to a score, or (every 3rd level) a bigger die. Proficiency goes +2, +3, +4 at levels 1, 5, 9. Spend points in the clubhouse.</p>
@@ -421,11 +421,11 @@ function showHelp() {
   <p>Lose ${E.MAX_LOSSES} games and the run ends.</p>
   <p><span class="y">GAMES</span> pick up in the top of the 7th, scoreless: three innings to win it (extras if tied). Your starter is already tired. The sim runs itself. When runners are on, it stops and YOU call the play.</p>
   <p><span class="y">AT BAT:</span> pick an approach (contact, power, patient), steal, or bunt. <span class="y">PITCHING:</span> attack, nibble, walk a guy, or change pitchers before your arm tires.</p>
-  <p><span class="y">CLUTCH</span> charges (3 a game) give one at-bat ADVANTAGE (roll two d20s, keep the higher), or give their hitter DISADVANTAGE. The numbers on each button are your real odds, worked out from the dice.</p>
+  <p><span class="y">CLUTCH</span> charges (3 a game) give one at-bat ADVANTAGE (roll two d20s, keep the higher), or give their hitter DISADVANTAGE. Each button shows what the d20 needs.</p>
   <p><span class="y">BETWEEN GAMES:</span> spend gold on relics, free agents and training. Win a game to pick a free reward. Sometimes something weird happens in the clubhouse. Choose wisely.</p>
   <p><span class="y">RARITY:</span> players come <span style="color:var(--tC)">COMMON</span>, <span style="color:var(--tU)">UNCOMMON</span>, <span style="color:var(--tR)">RARE</span> and <span style="color:var(--tL)">LEGENDARY</span>. Better players are rarer. Every player you sign goes in your Hall of Fame.</p>
   <p class="dim">The game saves itself on this device after every at-bat.</p>
-  <p class="dim">CON contact, POW power, EYE walks, SPD legs, DEF glove. STF stuff (AC), CTL control, STA stamina (pitcher HP: past it, he's Winded and loses Control and AC).</p>
+  <p class="dim">CON contact, POW power, EYE walks, SPD legs, DEF glove. STF stuff, CTL control, STA stamina (past it, he's Winded and loses Control and Stuff).</p>
   </div><button class="btn go" id="x">GOT IT</button>`, m => { $('#x', m).onclick = () => { snd('click'); closeModal(m); }; });
 }
 function showSettings(inGame) {
@@ -464,7 +464,7 @@ const INTRO = [
   { h: 'WELCOME, SKIPPER', t: 'I\'m Coach Sparky. You run the ballclub. The players play. You make the calls that win or lose it.', art: 'field' },
   { h: 'ONE SEASON PER RUN', t: '8 games against your league. Then the playoffs: Wild Card, Division Series, League Championship, World Series. Lose 3 games and you\'re fired.', art: 'season' },
   { h: 'CALL THE PLAY', t: 'When runners get on, the sim stops and asks you. Swing for power, bunt, steal, yank your pitcher. Every button shows the real odds.', art: 'odds' },
-  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. The hitter rolls a d20 against the pitcher\'s AC. Make contact and his Power die fights the pitcher\'s Movement die. Natural 20? Crit.', art: 'dice' },
+  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. The hitter rolls a d20 against the pitcher\'s Stuff. Make contact and his Power die fights the pitcher\'s Movement die. Natural 20? Crit.', art: 'dice' },
   { h: 'LEVEL UP', t: 'Players earn XP every game. Level-ups raise a score or grow a die: d4, d6, d8, d10, d12, 2d8. Coaches in the shop grow dice too.', art: 'ladder' },
   { h: 'START SMALL, GET BIG', t: 'You start with a thin playbook and 2 relic slots. Win games, earn gold, buy new signs, relics and free agents. Every run earns Fans to unlock new modes in the Front Office.', art: 'relics' },
 ];
@@ -475,7 +475,7 @@ function introArt(kind) {
     return `<div class="pips">${pips.join('')}</div><div class="dim" style="font-size:18px;margin-top:6px">8 GAMES &middot; 4 PLAYOFF ROUNDS</div>`;
   }
   if (kind === 'odds') return `<div class="grid2" style="width:100%"><div class="btn">POWER<small class="odds">K28 BB8<br>H18 HR5</small></div><div class="btn">STEAL 74%<small>to 2nd</small></div></div>`;
-  if (kind === 'dice') return `<div class="rl"><b>SWING</b> <span class="dd"><i class="nat20">20</i></span>+2 vs AC 14 <span class="y">CRIT</span></div><div class="rl"><b>DAMAGE</b> d8 <span class="dd"><i>6</i></span>+<span class="dd"><i>5</i></span>+1 &minus; d6 <span class="dd"><i>2</i></span> = <b>10</b></div><div class="rl big g">HOME RUN</div>`;
+  if (kind === 'dice') return `<div class="rl"><b>SWING</b> <span class="dd"><i class="nat20">20</i></span> <span class="dim">needed 12+</span> <span class="y">CRIT</span></div><div class="rl"><b>DAMAGE</b> d8 <span class="dd"><i>6</i></span>+<span class="dd"><i>5</i></span>+1 &minus; d6 <span class="dd"><i>2</i></span> = <b>10</b></div><div class="rl big g">HOME RUN</div>`;
   if (kind === 'ladder') return `<div class="dice" style="justify-content:center">${E.DIE_NAME.map(d => `<span class="die">${d}</span>`).join('')}</div>`;
   return `<div><span class="chip">Pine Tar</span><span class="chip">Rally Cap</span><span class="chip">Corked Bat</span><span class="chip t">Clutch</span></div>`;
 }
@@ -529,11 +529,13 @@ function tip(id, html, sel) {
     const r = spot ? spot.getBoundingClientRect() : null;
     const low = r && (r.top + r.height / 2) < window.innerHeight * 0.5;
     const ov = document.createElement('div'); ov.className = 'coach-ov';
-    ov.innerHTML = `<div class="coach ${low ? 'at-bottom' : 'at-top'}"><div class="row" style="align-items:flex-start"><img class="pt" src="${coachImg()}" alt=""><div class="sp"><div class="who">COACH SPARKY</div><div class="ct">${html}</div></div></div><div class="row" style="margin-top:8px"><button class="btn sm" id="tip-off">SKIP ALL TIPS</button><span class="sp"></span><button class="btn sm go" id="tip-ok">GOT IT</button></div></div>`;
     app.appendChild(ov);
-    const done = off => { meta.tips[id] = 1; if (off) meta.tipsOff = true; saveMeta(); if (spot) spot.classList.remove('spot'); closeModal(ov); snd('click'); res(); };
-    $('#tip-ok', ov).onclick = () => done(false);
-    $('#tip-off', ov).onclick = () => done(true);
+    const bx = document.createElement('div'); bx.className = 'coach-wrap';
+    bx.innerHTML = `<div class="coach ${low ? 'at-bottom' : 'at-top'}"><div class="row" style="align-items:flex-start"><img class="pt" src="${coachImg()}" alt=""><div class="sp"><div class="who">COACH SPARKY</div><div class="ct">${html}</div></div></div><div class="row" style="margin-top:8px"><button class="btn sm" id="tip-off">SKIP ALL TIPS</button><span class="sp"></span><button class="btn sm go" id="tip-ok">GOT IT</button></div></div>`;
+    app.appendChild(bx);
+    const done = off => { meta.tips[id] = 1; if (off) meta.tipsOff = true; saveMeta(); if (spot) spot.classList.remove('spot'); closeModal(ov); closeModal(bx); snd('click'); res(); };
+    $('#tip-ok', bx).onclick = () => done(false);
+    $('#tip-off', bx).onclick = () => done(true);
   });
 }
 
@@ -866,7 +868,7 @@ function levelHTML() {
 function spendModal(p) {
   const render = m => {
     const bat = p.kind === 'bat';
-    const stats = bat ? [['con', 'CON', 'swing'], ['pow', 'POW', 'damage'], ['eye', 'EYE', 'walks'], ['spd', 'SPD', 'steals, legs'], ['def', 'DEF', 'glove']] : [['stf', 'STF', 'AC'], ['ctl', 'CTL', 'control'], ['sta', 'STA', '+2 stamina']];
+    const stats = bat ? [['con', 'CON', 'swing'], ['pow', 'POW', 'damage'], ['eye', 'EYE', 'walks'], ['spd', 'SPD', 'steals, legs'], ['def', 'DEF', 'glove']] : [['stf', 'STF', 'stuff'], ['ctl', 'CTL', 'control'], ['sta', 'STA', '+2 stamina']];
     const dice = bat ? [['pd', 'POWER DIE'], ['sd', 'SPEED DIE']] : [['md', 'MOVEMENT DIE']];
     const mod = r => E.modOf(r);
     m.querySelector('.box').innerHTML = `<h2>${p.name}</h2>${playerRow(p, 'LV' + p.lvl)}
@@ -926,6 +928,7 @@ function screenClub() {
   $('#reroll').onclick = () => { if (E.rerollShop(run)) { snd('buy'); saveRun(); screenClub(); } else snd('bad'); };
   $$('[data-rw]').forEach(b => b.onclick = () => claim(+b.dataset.rw));
   $$('[data-shop]').forEach(b => b.onclick = () => buy(+b.dataset.shop));
+  $$('[data-hold]').forEach(b => b.onclick = () => { if (E.toggleHold(run, +b.dataset.hold)) { snd('click'); saveRun(); refreshClub(); } else { snd('bad'); modal(`<h2>HOLDS FULL</h2><p>You can hold ${E.HOLD_MAX} items. Release one first.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); } });
   $$('[data-ln]').forEach(b => b.onclick = () => {
     const i = +b.dataset.ln; snd('click');
     if (sel == null) sel = i; else { if (sel !== i) { if (lineMode === 'order') E.swapOrder(run, sel, i); else E.swapPositions(run, sel, i); saveRun(); } sel = null; }
@@ -963,7 +966,7 @@ function screenClub() {
   T.push(['playbook', 'You can always steal. Everything else in your <span class="y">PLAYBOOK</span> (bunts, take, nibble, walks, infield in) shows up in the shop as cards. Relic slots grow too: one more every 3 wins.', '#playhead']);
   T.push(['morale', 'Players have <span class="y">morale</span>. Fired-up players hit and pitch better, slumping ones worse. Win games, give pep talks, and don\'t demote your stars.', '#moralebox']);
   T.push(['club_opp', 'Scouting report on your next opponent. <span class="g">Green</span> means you have the edge. <span class="r">Red chips</span> are their tricks. Plan around them.', '#oppcard']);
-  T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits.', '#shophead']);
+  T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits. Can\'t afford something? <span class="y">HOLD</span> it: it stays in the shop, but costs $1 more every game you wait.', '#shophead']);
   T.push(['club_lineup', 'Your lineup. Tap two players to swap them. Top of the order bats most, so stack your best hitters up there.', '#lineuphead']);
   T.push(['club_play', 'When you\'re set, play ball. Your progress saves after every at-bat.', '#play']);
   tips(T);
@@ -986,7 +989,8 @@ function itemCard(it, i, kind, free) {
   else if (it.t === 'play') { const pl = E.PLAYS[it.id]; body = `<div class="nm g">${pl.name}</div><div class="kind">PLAYBOOK CARD</div><div class="d">${pl.desc}</div>`; }
   else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? (p.pos || '') + ' HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
   const tcls = it.p ? 'tier-' + tierOf(it.p) : '';
-  return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button></div>`;
+  const hold = kind === 'shop' && !it.sold ? `<button class="btn sm hold ${it.held ? 'on' : ''}" data-hold="${i}">${it.held ? 'HELD' : 'HOLD'}<small>${it.held ? (it.heldFor ? 'held ' + it.heldFor + ' game' + (it.heldFor > 1 ? 's' : '') + ', ' : '') + '+$1 a game' : 'save for later'}</small></button>` : '';
+  return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''} ${it.held ? 'held' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button>${hold}</div>`;
 }
 async function placeItem(it) {
   // returns true if applied
@@ -1047,7 +1051,7 @@ function boardHTML(G) {
   return `<table><tr class="dim"><th></th>${cols.map(i => `<th>${i}</th>`).join('')}<th class="tot">R</th></tr>${row('opp', G.oppAbbr || 'OPP')}${row('us', G.usAbbr || 'YOU')}</table>`;
 }
 function screenGame() {
-  const G = run.G;
+  const G = run.G; lastRoll = null;
   mount(`<div class="screen game" id="gs">
     <div class="top"><h3 class="sp gtitle">${G.oppLabel}: ${G.oppName}</h3>${strikesHTML()}<button class="btn sm" id="set">MENU</button></div>
     <div class="board" id="board"></div>
@@ -1103,7 +1107,7 @@ function situation(G) {
   return `${G.outs} out${G.outs === 1 ? '' : 's'}, ${on.length ? 'runners: ' + on.join(' ') : 'bases empty'}. ${diff === 0 ? 'Tied' : diff > 0 ? 'Up ' + diff : 'Down ' + (-diff)}.`;
 }
 function quietPanel(text) {
-  $('#panel').innerHTML = `<div class="panel quiet"><div class="row"><span class="dim sp">${text || 'PLAYING...'}</span><button class="btn sm ${settings.speed !== 'normal' ? 'on' : ''}" id="ff">${settings.speed.toUpperCase()}</button></div></div>`;
+  $('#panel').innerHTML = `<div class="panel quiet">${lastRoll ? `<div class="rollp last"><div class="dim" style="font-size:16px">YOUR LAST CALL: ${(lastRoll.batter && lastRoll.batter.name) || ''}</div>${rollHTML(lastRoll)}</div>` : ''}<div class="row"><span class="dim sp">${text || 'PLAYING...'}</span><button class="btn sm ${settings.speed !== 'normal' ? 'on' : ''}" id="ff">${settings.speed.toUpperCase()}</button></div></div>`;
   $('#ff').onclick = () => { nextSpeed(); snd('click'); const f = $('#ff'); f.className = 'btn sm' + (settings.speed !== 'normal' ? ' on' : ''); f.textContent = settings.speed.toUpperCase(); };
 }
 /* plain-language odds: on base, homer, strikeout, with the change vs NORMAL colored good/bad for you */
@@ -1126,27 +1130,27 @@ function askDecision(G, pa) {
     const iDie = bat && !G.insp[pa.batter.id] ? E.inspDie(pa.batter) : 0;
     const render = () => {
       const keys = Object.keys(apprs).filter(k => (k !== 'patient' && k !== 'nibble') || E.hasPlay(G, k));
-      const odds = {}; keys.forEach(k => { odds[k] = E.preview(G, pa.side, { appr: k, clutch, infield, insp }); });
+      const needs = {}; keys.forEach(k => { needs[k] = E.abNeeds(E.abSpec(G, pa.side, { appr: k, clutch, infield, insp })); });
       const S = E.abSpec(G, pa.side, { appr: 'normal', clutch, infield, insp });
       const nextP = !bat && pa.canPull ? G.t.us.pitchers[G.t.us.pi + 1] : null;
       const tired = !bat && pa.gas <= 0;
       let h = `<div class="panel"><div class="row"><h3 class="sp">${bat ? 'YOU ARE UP: ' + pa.batter.name : 'ON THE MOUND: ' + pa.pitcher.name}</h3>${pa.canClutch ? `<button class="btn sm ${clutch ? 'on' : ''}" id="cl">CLUTCH x${G.clutch}</button>` : '<span class="dim">NO CLUTCH</span>'}</div>
       <div class="situ">${situation(G)}${tired ? ' <span class="r">ARM IS WINDED!</span>' : ''}</div>
       <div class="dline">${diceLine(S)}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
-      <div class="situ dim">${bat ? 'Your odds' : 'Their odds'}, vs NORMAL:</div>
-      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}<small class="dh">${apprs[k].dice}</small>${oddsBlock(odds[k], odds.normal, bat, k === 'normal')}</button>`; }).join('')}</div>`;
+
+      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}<small class="dh">${apprs[k].dice}</small>${needBlock(needs[k], bat, k === 'normal', needs.normal)}</button>`; }).join('')}</div>`;
       const sp = [];
       if (bat) {
-        if (pa.canSteal) sp.push(`<button class="btn" data-x="steal">STEAL ${pct(E.stealProb(G))}%<small>${G.bases[1] && !G.bases[2] ? 'to 3rd' : 'to 2nd'}</small></button>`);
+        if (pa.canSteal) { const sn = E.stealNeed(G); sp.push(`<button class="btn" data-x="steal">STEAL ${sn.third ? '3RD' : '2ND'}<small>d20 + ${sn.die}: need ${sn.need}+</small></button>`); }
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
-        if (pa.canBunt) sp.push(`<button class="btn" data-x="bunt">BUNT ${pct(E.buntProb(G))}%<small>move them up</small></button>`);
+        if (pa.canBunt) sp.push(`<button class="btn" data-x="bunt">BUNT<small>d20: need ${E.buntNeed(G).need}+</small></button>`);
       } else {
         if (pa.canIBB) sp.push(`<button class="btn" data-x="ibb">WALK HIM<small>intentional</small></button>`);
         if (pa.canInfield) sp.push(`<button class="btn ${infield ? 'on' : ''}" data-x="inf">INFIELD IN<small>${infield ? 'ON: holds runner, +hits' : 'cut off the run'}</small></button>`);
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
-        if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">PULL ${nextP.name.split(' ')[1].slice(0, 7).toUpperCase()}<small>STF ${SC(nextP.stf)} CTL ${SC(nextP.ctl)} ${dn(nextP.md)}</small></button>`);
+        if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">BRING IN ${nextP.name.split(' ').slice(-1)[0].slice(0, 8).toUpperCase()}<small>pull ${pa.pitcher.name.split(' ').slice(-1)[0]} &middot; STF ${SC(nextP.stf)} CTL ${SC(nextP.ctl)} ${dn(nextP.md)}</small></button>`);
       }
-      if (sp.length) h += `<div class="specials">${sp.join('')}</div>`;
+      if (sp.length) h = h.replace('<div class="grid2 appr">', `<div class="specials">${sp.join('')}</div><div class="grid2 appr">`);
       h += '</div>';
       $('#panel').innerHTML = h;
       const cl = $('#cl'); if (cl) cl.onclick = () => { clutch = !clutch; snd('click'); render(); };
@@ -1162,14 +1166,14 @@ function askDecision(G, pa) {
 
     const T = [];
     if (bat) {
-      T.push(['bat', 'Your call, skipper. Each button shows your odds this at-bat: <span class="c">On base</span> (hit or walk), <span class="c">Homer</span>, and <span class="c">Strikeout</span>. The small number is the change from NORMAL: <span class="g">green helps you</span>, <span class="r">orange hurts</span>.', '#panel']);
-      if (pa.canSteal) T.push(['steal', 'Runner on? <span class="y">STEAL</span> shows the success odds. Under 70% is usually a bad bet. <span class="y">BUNT</span> trades an out to move runners up.', '[data-x="steal"]']);
+      T.push(['bat', 'Your call, skipper. Each button shows what the d20 needs: <span class="c">HIT ON 11+</span> means roll 11 or better for solid contact. <span class="c">STRIKEOUT ON &le;3</span> means a 3 or lower whiffs. The last line is his Power die against the pitcher\'s Movement die. Arrows show the change from NORMAL: <span class="g">green helps you</span>.', '#panel']);
+      if (pa.canSteal) T.push(['steal', 'Runner on? <span class="y">STEAL</span> shows what the runner needs on a d20 plus his Speed die. <span class="y">BUNT</span> trades an out to move runners up.', '[data-x="steal"]']);
     } else {
       T.push(['pitch', 'Now you\'re pitching. <span class="y">ATTACK</span> gets strikeouts but serves up homers. <span class="y">NIBBLE</span> avoids damage but walks guys.', '#panel']);
       if (pa.gas <= 0 && pa.canPull) T.push(['tired', 'Your pitcher is <span class="r">gassed</span>. Tired arms get crushed. <span class="y">PULL</span> brings in a fresh reliever. You only have two.', '[data-x="pull"]']);
     }
     if (G.bossId) T.push(['boss', 'Boss rules: every call you repeat gets <span class="r">READ</span>. The tag and the odds on each button show it. Switch it up, save CLUTCH for big spots, and burn <span class="y">CHANGE SIGNS</span> when they have you figured out.', '#panel']);
-    T.push(['dice', 'This line is the dice behind the at-bat: the hitter rolls <span class="c">d20 + bonus vs the pitcher\'s AC</span>, then <span class="c">Power die vs Movement die</span> for damage. Bigger dice, bigger hits.', '.dline']);
+    T.push(['dice', 'Before the swing, the pitcher rolls for control. Miss the number twice and it\'s a walk. Then the hitter swings: the number on each button is what he needs on the d20.', '.dline']);
     if (iDie) T.push(['insp', 'This hitter is hot. <span class="y">INSPIRE</span> adds a d' + iDie + ' to his swing, once a game.', '#insp']);
     if (pa.canClutch) T.push(['clutch', '<span class="y">CLUTCH</span> gives ADVANTAGE: roll two d20s, keep the best. You get 3 a game. Tap it to arm it, then pick your play.', '#cl']);
     tips(T);
@@ -1177,25 +1181,38 @@ function askDecision(G, pa) {
 }
 
 /* ---------- dice readouts ---------- */
+function needBlock(n, bat, isNormal, base) {
+  const ch = (v, bv, lowerIsGood) => (isNormal || v === bv ? '' : `<em class="${(v < bv) === lowerIsGood ? 'up' : 'dn'}">${v < bv ? '&darr;' : '&uarr;'}</em>`);
+  const tag = n.adv ? ' <span class="g">ADV</span>' : n.dis ? ' <span class="r">DIS</span>' : '';
+  const ins = n.insp ? ` <span class="g">+d${n.insp}</span>` : '';
+  return `<span class="ob need">
+    <span class="or"><span>${bat ? 'HIT ON' : 'THEY HIT ON'}${tag}${ins}</span><b>${n.hit}+${ch(n.hit, base.hit, bat)}</b></span>
+    <span class="or"><span>STRIKEOUT ON</span><b>${n.k === 1 ? '1' : '&le;' + n.k}${ch(n.k, base.k, bat)}</b></span>
+    <span class="or"><span>${dn(n.pdie)}${n.pAdv ? ' ADV' : ''}${n.dmg ? sgn(n.dmg) : ''} vs ${dn(n.mdie)}</span><b>HR ${n.hrAt}+</b></span>
+    ${n.ctl !== base.ctl ? `<span class="or"><span>PITCHER NEEDS</span><b>${n.ctl}+${ch(n.ctl, base.ctl, !bat)}</b></span>` : ''}
+  </span>`;
+}
 function advTag(a, d) { return a > 0 && !d ? ' <span class="g">ADV</span>' : d > 0 && !a ? ' <span class="r">DIS</span>' : ''; }
 function diceLine(S) {
-  return `<span class="c">d20${sgn(S.swing)}</span> vs <span class="y">AC ${S.ac}</span>${advTag(S.sA, S.sD)} <span class="dim">&middot;</span> <span class="c">${dn(S.pdie)}${S.pAdv ? '<span class="g">ADV</span>' : ''}${S.dmg + 1 ? sgn(S.dmg + 1) : ''}</span> vs <span class="y">${dn(S.mdie)}</span>${S.notes.length ? ' <span class="r">' + S.notes.join(' ') + '</span>' : ''}`;
+  const n = E.abNeeds(S);
+  return `<span>d20 rolls. Walk if the pitcher misses <span class="y">${n.ctl}+</span> twice.</span>${S.notes.length ? ' <span class="r">' + S.notes.join(' ') + '</span>' : ''}`;
 }
 const d20s = r => (r.rolls.length > 1 ? r.rolls.map(x => `<i class="${x === r.n ? 'kept' : 'drop'}">${x}</i>`).join('') : `<i class="${r.n === 20 ? 'nat20' : r.n === 1 ? 'nat1' : 'kept'}">${r.n}</i>`);
 const OUTNAME = { K: 'STRIKEOUT', WO: 'WEAK CONTACT: OUT', HO: 'HARD-HIT OUT', '1B': 'SINGLE', '2B': 'DOUBLE', '3B': 'TRIPLE', HR: 'HOME RUN', BB: 'WALK' };
 function rollHTML(ev) {
   const R = ev.roll; if (!R) return '';
-  if (R.kind === 'steal') return `<div class="rl"><b>STEAL</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>${sgn(R.mod)} + ${R.die} <span class="dd"><i class="kept">${R.e}</i></span> = <b>${R.d + R.mod + R.e}</b> vs DC ${R.dc} <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'SAFE' : 'OUT'}</span></div>`;
-  if (R.kind === 'bunt') return `<div class="rl"><b>BUNT</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>${sgn(R.mod)} = <b>${R.d + R.mod}</b> vs DC ${R.dc} <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'DOWN' : 'MISSED'}</span>${R.ok ? ` <span class="dim">legs ${R.die}</span> <span class="dd"><i>${R.e}</i></span>` : ''}</div>`;
+  if (R.kind === 'steal') return `<div class="rl"><b>STEAL</b> d20 <span class="dd"><i class="kept">${R.d}</i></span> + ${R.die} <span class="dd"><i class="kept">${R.e}</i></span> = <b>${R.d + R.e}</b>, needed ${R.dc - R.mod}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'SAFE' : 'OUT'}</span></div>`;
+  if (R.kind === 'bunt') return `<div class="rl"><b>BUNT</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>, needed ${Math.max(2, R.dc - R.mod)}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'DOWN' : 'MISSED'}</span>${R.ok ? ` <span class="dim">legs ${R.die}</span> <span class="dd"><i>${R.e}</i></span>` : ''}</div>`;
   const L = [];
-  L.push(`<div class="rl"><b>CONTROL</b> ${R.ctl.map(c => `<span class="dd">${d20s(c.d)}</span>${sgn(R.ctlMod)}=${c.d.n + R.ctlMod} <span class="${c.ok ? 'g' : 'r'}">${c.ok ? 'STRIKE' : 'BALL'}</span>`).join(' ')} <span class="dim">vs DC ${R.dc}</span></div>`);
+  L.push(`<div class="rl"><b>CONTROL</b> ${R.ctl.map(c => `<span class="dd">${d20s(c.d)}</span> <span class="${c.ok ? 'g' : 'r'}">${c.ok ? 'STRIKE' : 'BALL'}</span>`).join(' ')} <span class="dim">needed ${Math.max(2, Math.min(20, R.dc - R.ctlMod))}+</span></div>`);
   if (R.swing) {
     const res = R.crit ? '<span class="y">NAT 20! CRIT</span>' : R.code === 'K' ? '<span class="r">WHIFF</span>' : R.code === 'WO' ? '<span class="dim">WEAK</span>' : '<span class="g">CONTACT</span>';
-    L.push(`<div class="rl"><b>SWING</b> <span class="dd">${d20s(R.swing)}</span>${sgn(R.swingMod)}${R.insp ? ` + d${R.inspDie} <span class="dd"><i class="kept">${R.insp}</i></span>` : ''} = <b>${R.total}</b> vs AC ${R.ac} ${res}</div>`);
+    const hitNeed = Math.max(2, Math.min(20, R.ac - R.swingMod)), kNeed = Math.max(1, R.ac - R.whiff - R.swingMod);
+    L.push(`<div class="rl"><b>SWING</b> <span class="dd">${d20s(R.swing)}</span>${R.insp ? ` + d${R.inspDie} <span class="dd"><i class="kept">${R.insp}</i></span>` : ''} <span class="dim">needed ${hitNeed}+ (K on &le;${kNeed})</span> ${res}</div>`);
   }
   if (R.pow) {
     const pw = R.pow.map(x => `<span class="dd">${x.rolls.map(v => `<i class="${x.rolls.length > 1 && v !== x.n ? 'drop' : 'kept'}">${v}</i>`).join('')}</span>`).join('+');
-    L.push(`<div class="rl"><b>DAMAGE</b> ${dn(R.pdie)} ${pw}${sgn(R.dmgMod)} &minus; ${dn(R.mdie)} <span class="dd"><i class="kept">${R.mov}</i></span> = <b>${R.dmg}</b>${R.spd ? ` <span class="dim">legs ${dn(R.sdie)}</span> <span class="dd"><i>${R.spd}</i></span>` : ''}</div>`);
+    L.push(`<div class="rl"><b>DAMAGE</b> ${dn(R.pdie)} ${pw}${sgn(R.dmgMod)} &minus; ${dn(R.mdie)} <span class="dd"><i class="kept">${R.mov}</i></span> = <b>${R.dmg}</b> <span class="dim">(HR ${R.hrAt}+)</span>${R.spd ? ` <span class="dim">legs ${dn(R.sdie)}</span> <span class="dd"><i>${R.spd}</i></span>` : ''}</div>`);
   }
   L.push(`<div class="rl big ${['1B', '2B', '3B', 'HR', 'BB'].includes(R.code) === (ev.side === 'us') ? 'g' : 'r'}">${R.legs === 'stretch' ? 'HUSTLE DOUBLE' : OUTNAME[R.code] || ''}</div>`);
   return L.join('');
@@ -1203,7 +1220,7 @@ function rollHTML(ev) {
 function rollShort(ev) {
   const R = ev.roll; if (!R || R.kind) return '';
   if (R.code === 'BB') return 'Control: two balls.';
-  return `d20 ${R.swing.n}${sgn(R.swingMod)}=${R.total} vs AC ${R.ac}` + (R.pow ? `, dmg ${R.dmg}` : '');
+  return `d20 ${R.swing.n}, needed ${Math.max(2, Math.min(20, R.ac - R.swingMod))}+` + (R.pow ? `, damage ${R.dmg}` : '');
 }
 async function showRoll(ev, sp) {
   const panel = $('#panel'); if (!panel || !ev.roll) return;
@@ -1213,8 +1230,10 @@ async function showRoll(ev, sp) {
     const td = $('#tdie'), t0 = Date.now();
     while (Date.now() - t0 < sp.dice) { td.textContent = 1 + Math.floor(Math.random() * 20); await sleep(45); }
   }
+  lastRoll = ev;
   panel.innerHTML = `<div class="panel rollp">${rollHTML(ev)}</div>`;
 }
+let lastRoll = null;
 
 const BANNER = {
   K: ['STRIKEOUT!', 'k'], BB: ['WALK', 'bb'], '1B': ['SINGLE!', 'hit'], '2B': ['DOUBLE!', 'hit'], '3B': ['TRIPLE!', 'hit'], HR: ['HOME RUN!', 'hr'],

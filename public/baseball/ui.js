@@ -509,11 +509,13 @@ function tip(id, html, sel) {
     const r = spot ? spot.getBoundingClientRect() : null;
     const low = r && (r.top + r.height / 2) < window.innerHeight * 0.5;
     const ov = document.createElement('div'); ov.className = 'coach-ov';
-    ov.innerHTML = `<div class="coach ${low ? 'at-bottom' : 'at-top'}"><div class="row" style="align-items:flex-start"><img class="pt" src="${coachImg()}" alt=""><div class="sp"><div class="who">COACH SPARKY</div><div class="ct">${html}</div></div></div><div class="row" style="margin-top:8px"><button class="btn sm" id="tip-off">SKIP ALL TIPS</button><span class="sp"></span><button class="btn sm go" id="tip-ok">GOT IT</button></div></div>`;
     app.appendChild(ov);
-    const done = off => { meta.tips[id] = 1; if (off) meta.tipsOff = true; saveMeta(); if (spot) spot.classList.remove('spot'); closeModal(ov); snd('click'); res(); };
-    $('#tip-ok', ov).onclick = () => done(false);
-    $('#tip-off', ov).onclick = () => done(true);
+    const bx = document.createElement('div'); bx.className = 'coach-wrap';
+    bx.innerHTML = `<div class="coach ${low ? 'at-bottom' : 'at-top'}"><div class="row" style="align-items:flex-start"><img class="pt" src="${coachImg()}" alt=""><div class="sp"><div class="who">COACH SPARKY</div><div class="ct">${html}</div></div></div><div class="row" style="margin-top:8px"><button class="btn sm" id="tip-off">SKIP ALL TIPS</button><span class="sp"></span><button class="btn sm go" id="tip-ok">GOT IT</button></div></div>`;
+    app.appendChild(bx);
+    const done = off => { meta.tips[id] = 1; if (off) meta.tipsOff = true; saveMeta(); if (spot) spot.classList.remove('spot'); closeModal(ov); closeModal(bx); snd('click'); res(); };
+    $('#tip-ok', bx).onclick = () => done(false);
+    $('#tip-off', bx).onclick = () => done(true);
   });
 }
 
@@ -1093,7 +1095,7 @@ function askDecision(G, pa) {
         if (pa.canIBB) sp.push(`<button class="btn" data-x="ibb">WALK HIM<small>intentional</small></button>`);
         if (pa.canInfield) sp.push(`<button class="btn ${infield ? 'on' : ''}" data-x="inf">INFIELD IN<small>${infield ? 'ON: holds runner, +hits' : 'cut off the run'}</small></button>`);
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
-        if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">PULL ${nextP.name.split(' ')[1].slice(0, 7).toUpperCase()}<small>STF ${nextP.stf} CTL ${nextP.ctl}</small></button>`);
+        if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">BRING IN ${nextP.name.split(' ').slice(-1)[0].slice(0, 8).toUpperCase()}<small>pull ${pa.pitcher.name.split(' ').slice(-1)[0]} &middot; STF ${nextP.stf} CTL ${nextP.ctl}</small></button>`);
       }
       if (sp.length) h += `<div class="specials">${sp.join('')}</div>`;
       h += '</div>';
