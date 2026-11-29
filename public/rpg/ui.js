@@ -65,10 +65,11 @@ R.sheet=function(){
   return '<div class="screen">'+sheetHdr()+'<div class="stat">'+abil+'</div><div class="card sm">Prof +'+st.prof+' - XP '+H.xp+(H.lvl<D.MAXLVL?' ('+E.xpToNext(H)+' to L'+(H.lvl+1)+')':' (max)')+'<br>Items: '+inv()+'</div>'
   +'<h3>Features</h3><div class="card">'+feats+'</div>'+sp+'<h3>Equipped</h3>'+eq+'<h3>Bag</h3>'+bag+'<div class="mt">'+btn(V.from||'town','Back')+'</div></div>';
 };
+function sellList(){ if(!S.bag.length) return ''; return '<h3>Sell your gear</h3>'+S.bag.map(function(id){ var g=D.GEAR[id]; return '<div class="card"><div class="row"><div class="sp">'+gname(id)+'<div class="dim sm">'+g.slot+' - '+gdesc(id)+'</div></div>'+btn('sell','Sell '+E.sellVal(id)+'g','','',id)+'</div></div>'; }).join(''); }
 R.shop=function(){
   var gear=E.shopStock().map(function(id){ var g=D.GEAR[id]; return '<div class="card"><div class="row"><div class="sp">'+gname(id)+'<div class="dim sm">'+g.slot+' - '+gdesc(id)+'</div></div>'+btn('buyg',g.cost+'g','','go',id,S.gold<g.cost)+'</div></div>'; }).join('');
   var items=Object.keys(D.ITEMS).map(function(id){ var t=D.ITEMS[id]; return '<div class="card"><div class="row"><div class="sp">'+t.name+' <span class="dim sm">(have '+(S.inv[id]||0)+')</span><div class="dim sm">'+t.desc+'</div></div>'+btn('buyi',t.cost+'g','','go',id,S.gold<t.cost)+'</div></div>'; }).join('');
-  return '<div class="screen"><div class="row"><h2 class="sp">Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">Stock improves as you reach deeper floors. Sell gear from the Hero screen.</p><h3>Supplies</h3>'+items+'<h3>Gear</h3>'+gear+'<div class="mt">'+btn('town','Back')+'</div></div>';
+  return '<div class="screen"><div class="row"><h2 class="sp">Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">Stock improves as you reach deeper floors. Sell gear below or from the Hero screen.</p>'+sellList()+'<h3>Supplies</h3>'+items+'<h3>Gear</h3>'+gear+'<div class="mt">'+btn('town','Back')+'</div></div>';
 };
 R.doors=function(){
   var f=E.floorInfo(), r=S.route;
@@ -118,7 +119,7 @@ R.simple=function(){
 };
 R.dshop=function(){
   var items=E.dungeonShopStock().map(function(id){ var t=D.ITEMS[id]; var c=Math.floor(t.cost*1.25); return '<div class="card"><div class="row"><div class="sp">'+t.name+'<div class="dim sm">'+t.desc+' (have '+(S.inv[id]||0)+')</div></div>'+btn('dbuy',c+'g','','go',id,S.gold<c)+'</div></div>'; }).join('');
-  return '<div class="screen"><div class="row"><h2 class="sp">Wandering Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">Prices are 25% worse. Location markup.</p>'+items+'<div class="mt">'+btn('next','Move On',null,'go')+'</div></div>';
+  return '<div class="screen"><div class="row"><h2 class="sp">Wandering Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">Prices are 25% worse. Location markup. Gear sells at the normal rate.</p>'+sellList()+'<h3>Supplies</h3>'+items+'<div class="mt">'+btn('next','Move On',null,'go')+'</div></div>';
 };
 R.floorclear=function(){ return '<div class="screen"><h2>Floor Cleared</h2><p>The way down opens. You can also head to town to rest, shop and sell.</p><div class="col mt">'+btn('descend','Descend','Floor '+(S.floor+2)+': '+D.FLOORS[S.floor+1].name,'go')+btn('replay','Delve this floor again')+btn('town','Return to Town')+'</div></div>'; };
 R.victory=function(){ return '<div class="screen" style="justify-content:center"><h1>VICTORY</h1><p class="center">Ashmaw is dead. The hoard is yours. Thornhaven names a tavern after you.</p><p class="center dim">Level '+H.lvl+' - '+S.kills+' kills - '+S.deaths+' deaths - '+S.gold+' gold</p>'+btn('town','Back to Town',null,'go')+'</div>'; };
