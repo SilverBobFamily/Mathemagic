@@ -413,8 +413,8 @@ function screenTitle() {
       ${has ? `<button class="btn go" id="b-cont">CONTINUE<small>${runLabel(sv)}</small><small>autosaved ${ago(sv.savedAt)}</small></button>` : ''}
       <button class="btn ${has ? '' : 'go'}" id="b-new">${meta.onboarded ? 'NEW RUN' : 'PLAY BALL'}</button>
       <button class="btn gold" id="b-fo">FRONT OFFICE<small>${meta.fans} fans to spend</small></button>
-      <div class="grid2" style="width:100%"><button class="btn" id="b-ach">ACHIEVEMENTS<small>${ACH.filter(a => hasAch(a.id)).length} of ${ACH.length}</small></button><button class="btn" id="b-col">COLLECTION</button></div>
-      <div class="grid2" style="width:100%"><button class="btn" id="b-his">RUN HISTORY</button><button class="btn" id="b-lb">DAILY BOARD</button></div>
+      <div class="grid2"><button class="btn" id="b-ach">ACHIEVEMENTS<small>${ACH.filter(a => hasAch(a.id)).length} of ${ACH.length}</small></button><button class="btn" id="b-col">COLLECTION</button></div>
+      <div class="grid2"><button class="btn" id="b-his">RUN HISTORY</button><button class="btn" id="b-lb">DAILY BOARD</button></div>
       <button class="btn" id="b-tro">TROPHY CASE<small>${meta.trophies.length} ${meta.trophies.length === 1 ? 'trophy' : 'trophies'}</small></button>
       <button class="btn" id="b-hof">HALL OF FAME</button>
       <button class="btn" id="b-help">HOW TO PLAY</button>
