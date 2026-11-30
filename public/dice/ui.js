@@ -391,6 +391,7 @@ function screenTitle() {
       ${has ? `<button class="btn go" id="b-cont">CONTINUE<small>${runLabel(sv)}</small><small>autosaved ${ago(sv.savedAt)}</small></button>` : ''}
       <button class="btn ${has ? '' : 'go'}" id="b-new">${meta.onboarded ? 'NEW RUN' : 'PLAY BALL'}</button>
       <button class="btn gold" id="b-fo">FRONT OFFICE<small>${meta.fans} fans to spend</small></button>
+      <button class="btn" id="b-ach">ACHIEVEMENTS<small>${ACH.filter(a => hasAch(a.id)).length} of ${ACH.length}</small></button>
       <button class="btn" id="b-tro">TROPHY CASE<small>${meta.trophies.length} ${meta.trophies.length === 1 ? 'trophy' : 'trophies'}</small></button>
       <button class="btn" id="b-hof">HALL OF FAME</button>
       <button class="btn" id="b-help">HOW TO PLAY</button>
@@ -401,6 +402,7 @@ function screenTitle() {
   $('#b-new').onclick = () => { snd('click'); if (has && !confirmNew) { confirmNew = true; $('#b-new').textContent = 'TAP AGAIN: ERASE RUN'; $('#b-new').classList.add('warn'); return; } confirmNew = false; store.del('ddice.run'); run = null; if (!meta.onboarded) screenIntro(0); else screenModes(); };
   $('#b-hof').onclick = () => { snd('click'); screenHof(); };
   $('#b-tro').onclick = () => { snd('click'); screenTrophies(); };
+  $('#b-ach').onclick = () => { snd('click'); screenAch(); };
   $('#b-fo').onclick = () => { snd('click'); screenFrontOffice(); };
   if (has) $('#b-cont').onclick = () => { snd('click'); run = E.normalizeRun(store.get('ddice.run', null)); if (!run) return screenTitle(); resume(); };
   $('#b-help').onclick = () => { snd('click'); showHelp(); };
@@ -875,7 +877,7 @@ function spendModal(p) {
       ${p.ap ? `<h3>ABILITY POINTS: ${p.ap}</h3><div class="grid2">${stats.map(([k, n, w]) => k === 'sta' ? `<button class="btn" data-sp="sta">STA ${p.sta} &rarr; ${p.sta + 2}<small>${w}</small></button>` : `<button class="btn" data-sp="${k}" ${SC(p[k]) >= 20 ? 'disabled' : ''}>${n} ${SC(p[k])} &rarr; ${Math.min(20, SC(p[k]) + 1)}<small>${w}: ${sgn(mod(p[k]))}${mod(p[k] + 10) !== mod(p[k]) ? ` &rarr; <span class="g">${sgn(mod(p[k] + 10))}</span>` : ''}</small></button>`).join('')}</div>` : ''}
       ${p.dp ? `<h3>DIE UPGRADES: ${p.dp}</h3><div class="grid2">${dice.map(([k, n]) => `<button class="btn gold" data-sp="${k}" ${p[k] >= E.DIE_MAX ? 'disabled' : ''}>${n}<small>${dn(p[k])} &rarr; ${dn(p[k] + 1)}</small></button>`).join('')}</div>` : ''}
       <button class="btn go" id="x">DONE</button>`;
-    $$('[data-sp]', m).forEach(b => b.onclick = () => { if (E.spendPoint(p, b.dataset.sp)) { snd('buy'); saveRun(); } else snd('bad'); if (!((p.ap || 0) + (p.dp || 0))) { closeModal(m); refreshClub(); return; } render(m); });
+    $$('[data-sp]', m).forEach(b => b.onclick = () => { if (E.spendPoint(p, b.dataset.sp)) { snd('buy'); saveRun(); if (['pd', 'sd', 'md'].includes(b.dataset.sp)) unlock('die_up'); achRoster(); } else snd('bad'); if (!((p.ap || 0) + (p.dp || 0))) { closeModal(m); refreshClub(); return; } render(m); });
     $('#x', m).onclick = () => { snd('click'); closeModal(m); refreshClub(); };
   };
   modal('', render);
@@ -925,10 +927,11 @@ function screenClub() {
     <div class="sticky"><button class="btn go" style="width:100%" id="play">PLAY BALL: ${opp.label}</button></div>
   </div>`);
   $('#set').onclick = () => { snd('click'); showSettings(); };
+  achRoster();
   $('#reroll').onclick = () => { if (E.rerollShop(run)) { snd('buy'); saveRun(); screenClub(); } else snd('bad'); };
   $$('[data-rw]').forEach(b => b.onclick = () => claim(+b.dataset.rw));
   $$('[data-shop]').forEach(b => b.onclick = () => buy(+b.dataset.shop));
-  $$('[data-hold]').forEach(b => b.onclick = () => { if (E.toggleHold(run, +b.dataset.hold)) { snd('click'); saveRun(); refreshClub(); } else { snd('bad'); modal(`<h2>HOLDS FULL</h2><p>You can hold ${E.HOLD_MAX} items. Release one first.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); } });
+  $$('[data-hold]').forEach(b => b.onclick = () => { if (E.toggleHold(run, +b.dataset.hold)) { snd('click'); if (run.shop[+b.dataset.hold].held) unlock('hold'); saveRun(); refreshClub(); } else { snd('bad'); modal(`<h2>HOLDS FULL</h2><p>You can hold ${E.HOLD_MAX} items. Release one first.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); } });
   $$('[data-ln]').forEach(b => b.onclick = () => {
     const i = +b.dataset.ln; snd('click');
     if (sel == null) sel = i; else { if (sel !== i) { if (lineMode === 'order') E.swapOrder(run, sel, i); else E.swapPositions(run, sel, i); saveRun(); } sel = null; }
@@ -1007,14 +1010,16 @@ async function placeItem(it) {
   }
   if (it.t === 'train') {
     const slot = await chooseSlot({ train: it.id }); if (slot == null) return false;
-    return E.applyTraining(run, it.id, slot);
+    const ok = E.applyTraining(run, it.id, slot);
+    if (ok && E.TRAINING[it.id].die) unlock('die_up');
+    return ok;
   }
   return false;
 }
 async function buy(i) {
   const it = run.shop[i]; if (!it || it.sold) return;
   if (run.gold < it.price) { snd('bad'); return; }
-  if (await placeItem(it)) { run.gold -= it.price; it.sold = true; snd('buy'); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; }
+  if (await placeItem(it)) { run.gold -= it.price; it.sold = true; snd('buy'); if (it.p) unlock('sign'); if ((it.heldFor || 0) >= 3) unlock('layaway3'); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; }
 }
 async function claim(i) {
   const it = run.rewards[i]; if (!it) return;
@@ -1289,6 +1294,7 @@ async function loop() {
     }
     saveRun(true);
     await animate(G, ev, !chosen);
+    achEvent(G, ev);
   }
   await gameOver(G);
 }
@@ -1309,6 +1315,7 @@ async function gameOver(G) {
     else { meta.best = Math.max(meta.best, Math.min(12, run.stage + (run.champion ? 0 : 1))); if (run.champion) { meta.titles++; awardTrophy(); } }
     saveMeta();
   } else backupRun();
+  achGame(G, won);
   saveRun();
   if (!won && !run.done) await tips([['loss', 'That\'s a <span class="r">strike</span>. Three losses and you\'re fired. Spend your gold, shore up the weak spots.', '.strikes']]);
   const m = modal(`<div class="center"><div class="big">${won ? (G.walkoff ? 'WALK-OFF!' : 'VICTORY') : 'DEFEAT'}</div></div>
@@ -1317,6 +1324,141 @@ async function gameOver(G) {
     ${!won && !run.done ? `<p class="center r">STRIKE ${run.losses} of ${E.maxLosses(run)}</p>` : ''}
     ${info.ups && info.ups.length && !run.done ? `<p class="center y" style="font-size:19px">LEVEL UP: ${info.ups.map(x => x.name + ' (LV ' + x.lvl + ')').join(', ')}</p>` : ''}
     <button class="btn go" id="x">${run.done ? 'SEE RESULTS' : 'TO THE CLUBHOUSE'}</button>`, m => { $('#x', m).onclick = () => { snd('click'); closeModal(m); run.done ? screenEnd() : screenClub(); }; });
+}
+
+/* ---------- achievements ----------
+   tier: easy (shown), hard (shown), secret (??? until earned). Saved forever in meta.ach. */
+const ACH = [
+  // easy
+  { id: 'first_win',  t: 'easy',   name: 'Opening Day',      desc: 'Win a game.' },
+  { id: 'first_hr',   t: 'easy',   name: 'Going Yard',       desc: 'Hit a home run.' },
+  { id: 'nat20',      t: 'easy',   name: 'Natural 20',       desc: 'Roll a natural 20 on a swing.' },
+  { id: 'steal',      t: 'easy',   name: 'Swipe',            desc: 'Steal a base.' },
+  { id: 'punchout',   t: 'easy',   name: 'Punchout',         desc: 'Strike out a hitter on a pitch you called.' },
+  { id: 'level_up',   t: 'easy',   name: 'Growth Spurt',     desc: 'Level up a player.' },
+  { id: 'die_up',     t: 'easy',   name: 'Bigger Dice',      desc: 'Make any die one size bigger.' },
+  { id: 'sign',       t: 'easy',   name: 'Free Agent',       desc: 'Sign a player from the shop.' },
+  { id: 'hold',       t: 'easy',   name: 'Layaway',          desc: 'Hold an item in the shop.' },
+  { id: 'inspire',    t: 'easy',   name: 'Inspired',         desc: 'Spend Inspiration on a swing.' },
+  { id: 'clutch_hit', t: 'easy',   name: 'Clutch Gene',      desc: 'Get a hit with CLUTCH armed.' },
+  { id: 'relics3',    t: 'easy',   name: 'Lucky Charms',     desc: 'Carry 3 relics at once.' },
+  { id: 'code',       t: 'easy',   name: 'Secret Handshake', desc: 'Start a code game.' },
+  { id: 'shutout',    t: 'easy',   name: 'Zeroes',           desc: 'Win a game without allowing a run.' },
+  // hard
+  { id: 'walkoff',    t: 'hard',   name: 'Walk-Off',         desc: 'Win a game in your last at-bat.' },
+  { id: 'comeback',   t: 'hard',   name: 'Rally Time',       desc: 'Win a game after trailing by 3 or more.' },
+  { id: 'slam',       t: 'hard',   name: 'Grand Slam',       desc: 'Hit a grand slam.' },
+  { id: 'fireworks',  t: 'hard',   name: 'Fireworks Night',  desc: 'Hit 3 home runs in one game.' },
+  { id: 'cycle',      t: 'hard',   name: 'Hit for the Cycle', desc: 'One player hits a single, double, triple and homer in one game.' },
+  { id: 'track',      t: 'hard',   name: 'Track Meet',       desc: 'Steal 3 bases in one game.' },
+  { id: 'twod8',      t: 'hard',   name: '2d8 Club',         desc: 'Grow a player\'s die all the way to 2d8.' },
+  { id: 'lvl10',      t: 'hard',   name: 'Grizzled Vet',     desc: 'Get a player to level 10.' },
+  { id: 'legends4',   t: 'hard',   name: 'Hall of Fame Row', desc: 'Start 4 Legendary hitters at once.' },
+  { id: 'champ',      t: 'hard',   name: 'World Champions',  desc: 'Win the World Series.' },
+  { id: 'unbeaten',   t: 'hard',   name: 'Unbeaten',         desc: 'Win the World Series without losing a game.' },
+  { id: 'pressure4',  t: 'hard',   name: 'Under Pressure',   desc: 'Win a title at Pressure 4 or higher.' },
+  { id: 'pressure8',  t: 'hard',   name: 'Diamond Hands',    desc: 'Win a title at Pressure 8.' },
+  { id: 'gauntlet10', t: 'hard',   name: 'Gauntlet Runner',  desc: 'Win 10 games in one Gauntlet.' },
+  { id: 'dynasty',    t: 'hard',   name: 'Dynasty',          desc: 'Win 5 titles.' },
+  { id: 'codebreak',  t: 'hard',   name: 'Code Breaker',     desc: 'Win titles with 3 different codes.' },
+  // secret
+  { id: 'crit_fail',  t: 'secret', name: 'Critical Fail',    desc: 'Strike out on a natural 1.' },
+  { id: 'crit_hr',    t: 'secret', name: 'Critical Hit',     desc: 'Turn a natural 20 into a home run.' },
+  { id: 'hustle',     t: 'secret', name: 'Hustle Double',    desc: 'Stretch a single into a double with the Speed die.' },
+  { id: 'drag_bunt',  t: 'secret', name: 'Drag Bunt',        desc: 'Beat out a bunt for a hit.' },
+  { id: 'free_run',   t: 'secret', name: 'Free Run',         desc: 'Draw a bases-loaded walk.' },
+  { id: 'storybook',  t: 'secret', name: 'Storybook',        desc: 'Win on a walk-off with Inspiration.' },
+  { id: 'gassed_k',   t: 'secret', name: 'Running on Fumes', desc: 'Get a strikeout with a Winded pitcher.' },
+  { id: 'layaway3',   t: 'secret', name: 'Paid in Full',     desc: 'Buy something you held for 3 games or more.' },
+  { id: 'so_close',   t: 'secret', name: 'So Close',         desc: 'Lose the World Series.' },
+  { id: 'underdog',   t: 'secret', name: 'Underdog',         desc: 'Beat a team whose hitters are rated 10+ higher than yours.' },
+];
+const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
+const hasAch = id => !!(meta.ach && meta.ach[id]);
+let achQ = Promise.resolve();
+function unlock(id) {
+  if (!ACH_BY[id] || hasAch(id)) return;
+  meta.ach = meta.ach || {}; meta.ach[id] = Date.now(); saveMeta();
+  const a = ACH_BY[id];
+  achQ = achQ.then(() => new Promise(res => {
+    const t = document.createElement('div'); t.className = 'achtoast ' + a.t;
+    t.innerHTML = `<div class="ak">${a.t === 'secret' ? 'SECRET ACHIEVEMENT' : 'ACHIEVEMENT'}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div>`;
+    document.body.appendChild(t); snd('steal');
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => { t.remove(); res(); }, 350); }, 2600);
+  }));
+}
+/* every at-bat, steal and bunt */
+function achEvent(G, ev) {
+  if (!ev || ev.side !== 'us' && ev.type !== 'pa') return;
+  const A = G.ach || (G.ach = { hits: {}, hr: 0, steals: 0, down: 0 });
+  A.down = Math.max(A.down, G.score.opp - G.score.us);
+  const R = ev.roll;
+  if (ev.type === 'steal' && ev.res === 'safe') { unlock('steal'); if (++A.steals >= 3) unlock('track'); }
+  if (ev.type === 'bunt' && ev.code === '1B') unlock('drag_bunt');
+  if (ev.type !== 'pa') return;
+  if (ev.side === 'us') {
+    const hit = ['1B', '2B', '3B', 'HR'].includes(ev.code);
+    if (ev.code === 'HR') { unlock('first_hr'); if (++A.hr >= 3) unlock('fireworks'); }
+    if (ev.slam) unlock('slam');
+    if (R && R.crit) unlock('nat20');
+    if (R && R.crit && ev.code === 'HR') unlock('crit_hr');
+    if (R && R.code === 'K' && R.swing && R.swing.n === 1) unlock('crit_fail');
+    if (R && R.legs === 'stretch') unlock('hustle');
+    if (ev.insp) unlock('inspire');
+    if (ev.clutch && hit) unlock('clutch_hit');
+    if (ev.code === 'BB' && ev.runs) unlock('free_run');
+    if (hit && ev.batter) { const h = A.hits[ev.batter.id] || (A.hits[ev.batter.id] = {}); h[ev.code] = 1; if (h['1B'] && h['2B'] && h['3B'] && h.HR) unlock('cycle'); }
+    if (ev.walkoff) { unlock('walkoff'); if (ev.insp) unlock('storybook'); }
+  } else if (ev.code === 'K') {
+    if (ev.chosen) unlock('punchout');
+    if (R && R.notes && R.notes.includes('Winded')) unlock('gassed_k');
+  }
+}
+/* the clubhouse: roster-wide checks */
+function achRoster() {
+  if (!run) return;
+  const club = run.lineup.concat(run.pitchers);
+  if (run.relics.length >= 3) unlock('relics3');
+  if (run.mode === 'seeded') unlock('code');
+  if (run.lineup.filter(p => p.tier === 'L').length >= 4) unlock('legends4');
+  if (club.some(p => (p.lvl || 1) >= 2)) unlock('level_up');
+  if (club.some(p => (p.lvl || 1) >= 10)) unlock('lvl10');
+  if (club.some(p => Math.max(p.pd || 0, p.sd || 0, p.md || 0) >= E.DIE_MAX)) unlock('twod8');
+}
+/* after every game */
+function achGame(G, won) {
+  const A = G.ach || { down: 0 };
+  if (won) {
+    unlock('first_win');
+    if (G.score.opp === 0) unlock('shutout');
+    if (A.down >= 3) unlock('comeback');
+    const avg = L => L.reduce((a, p) => a + E.ovr(p), 0) / L.length;
+    if (avg(G.t.opp.lineup) - avg(G.t.us.lineup) >= 10) unlock('underdog');
+  }
+  if (run.done) {
+    const last = run.history[run.history.length - 1];
+    if (run.champion) {
+      unlock('champ');
+      if (run.losses === 0) unlock('unbeaten');
+      if (run.mode === 'season' && (run.pressure || 0) >= 4) unlock('pressure4');
+      if (run.mode === 'season' && (run.pressure || 0) >= 8) unlock('pressure8');
+      if (run.mode === 'seeded' && run.code) { meta.codeTitles = Array.from(new Set((meta.codeTitles || []).concat(run.code))); saveMeta(); if (meta.codeTitles.length >= 3) unlock('codebreak'); }
+    } else if (run.mode !== 'gauntlet' && last && last.stage === 11 && !last.won) unlock('so_close');
+    if (meta.titles >= 5) unlock('dynasty');
+    if (run.mode === 'gauntlet' && run.wins >= 10) unlock('gauntlet10');
+  }
+  achRoster();
+}
+function screenAch() {
+  const got = ACH.filter(a => hasAch(a.id)).length;
+  const sec = (t, title) => `<div class="sec"><h2>${title}</h2><span class="dim" style="font-size:18px">${ACH.filter(a => a.t === t && hasAch(a.id)).length}/${ACH.filter(a => a.t === t).length}</span></div>
+    <div class="achs">${ACH.filter(a => a.t === t).map(a => { const h = hasAch(a.id), hide = t === 'secret' && !h; return `<div class="ach ${h ? 'got' : ''} ${t}"><div class="an">${hide ? '???' : a.name}</div><div class="ad">${hide ? 'Secret. Keep playing.' : a.desc}</div>${h ? `<div class="aw">${new Date(meta.ach[a.id]).toLocaleDateString()}</div>` : ''}</div>`; }).join('')}</div>`;
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">ACHIEVEMENTS</h2><button class="btn sm" id="back">BACK</button></div>
+    <div class="px"><div class="row"><span class="sp y" style="font-size:22px">${got} of ${ACH.length} unlocked</span></div><div class="bar mbar" style="margin-top:6px"><i style="width:${Math.round(100 * got / ACH.length)}%"></i></div></div>
+    ${sec('easy', 'ROOKIE')}${sec('hard', 'ALL-STAR')}${sec('secret', 'SECRET')}
+  </div>`);
+  $('#back').onclick = () => { snd('click'); screenTitle(); };
 }
 
 /* ---------- trophy case ---------- */

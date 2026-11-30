@@ -320,3 +320,20 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .rollp.last .rl{font-size:17px}
 .card .btn.hold{margin-top:4px}
 .card.held{outline:3px dashed #ffcd75;outline-offset:-3px}
+
+/* ---------- achievements ---------- */
+.achtoast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);z-index:60;width:min(360px,calc(100% - 24px));background:var(--ink);border:3px solid #ffcd75;box-shadow:0 5px 0 #000;padding:8px 10px;animation:achin .3s steps(4)}
+.achtoast.secret{border-color:#b13e53}
+.achtoast.out{opacity:0;transition:opacity .3s}
+.achtoast .ak{font-family:var(--fh);font-size:8px;color:#ffcd75}
+.achtoast.secret .ak{color:#ef7d57}
+.achtoast .an{font-family:var(--fh);font-size:12px;margin:4px 0}
+.achtoast .ad{font-size:18px;color:var(--dim)}
+@keyframes achin{from{transform:translate(-50%,-30px);opacity:0}}
+.achs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ach{background:var(--panel);border:3px solid var(--line);padding:8px;opacity:.55}
+.ach.got{opacity:1;border-color:#a7f070}
+.ach.secret.got{border-color:#ef7d57}
+.ach .an{font-family:var(--fh);font-size:9px;line-height:1.4;color:#ffcd75}
+.ach .ad{font-size:17px;line-height:1.2;margin-top:4px}
+.ach .aw{font-size:15px;color:var(--dim);margin-top:4px}
