@@ -356,3 +356,6 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .stopchip{font-size:15px;padding:2px 6px;border:2px solid #41a6f6;color:#f4f4f4}
 .stopchip.lockd{opacity:.45}
 .stopchip.t{border-color:#a7f070;color:#a7f070}
+
+.skill{margin-top:6px;font-size:19px;line-height:1.35}
+.bosstag.sm{font-size:8px;padding:2px 5px}

@@ -414,7 +414,8 @@ let confirmNew = false;
 function showHelp() {
   modal(`<h2>HOW TO PLAY</h2><div class="help">
   <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls a d20. The button tells you what he needs: his CON and level against the pitcher's STUFF and level. Make it and the ball is struck hard. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 is a CRIT: double the Power dice.<br>3. <span class="c">DAMAGE</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (3 can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run. 0 or less is a hard-hit out.</p>
-  <p><span class="y">SEASON MAP:</span> before every game, pick one off-day stop: Big Shop, Off Day, Training Camp, Mystery, Trick Dealer or the Bookie. Some games can be played as an ELITE: tougher, but +$5, an extra relic and XP. Every playoff round is a boss with its own rule.</p>
+  <p><span class="y">SEASON MAP:</span> before every game, pick one off-day stop: Big Shop, Off Day, Training Camp, Mystery, Trick Dealer or the Bookie. Some games can be played as an ELITE: tougher, but +$5, an extra relic and XP. </p>
+  <p><span class="y">BOSS SKILLS:</span> every team has one: Sign Stealers, The Shift, Flamethrowers, Lucky Charms, Aces, Mashers, Grinders or Comeback Kids. It's level 1 in the regular season, level 2 in rivalry and Elite games, then 3, 4, 5 and 6 through the playoffs.</p>
   <p><span class="y">DICE TRICKS:</span> one-use items. Carry ${E.TRICK_MAX}. Arm one in the decision panel. Some fire right away (Rally Horn, Hidden Ball, Ice Bucket, Game Film).</p>
   <p><span class="y">MANAGERS:</span> pick one at the start of a run. Each bends one rule. More unlock through achievements, along with new relics and tricks.</p>
   <p><span class="y">CURSED RELICS</span> are cheap and strong, with a catch. Read the fine print.</p>
@@ -890,6 +891,7 @@ function stopHTML() {
 }
 async function takeStopUI(id) {
   const r = E.takeStop(run, id); if (!r) return;
+  run.stopsVisited = Array.from(new Set((run.stopsVisited || []).concat(id)));
   snd('buy'); saveRun();
   if (r.event) return screenEvent();
   if (r.dealer) {
@@ -914,7 +916,7 @@ function showMap() {
   for (let st = from; st < to; st++) {
     const done = st < run.stage, cur = st === run.stage, h = run.history.find(x => x.stage === st);
     const label = endless ? 'GAUNTLET ' + (st + 1) : E.stageLabel(run, st);
-    const boss = endless ? st % 10 === 9 : st >= 8;
+    const boss = endless ? st % 5 === 4 : st >= 8;
     const stops = M[st].stops.map(k => `<span class="stopchip ${done || (cur && run.stopTaken === st) ? (run.lastStop === k && cur ? 't' : 'lockd') : ''}">${E.STOPS[k].name}</span>`).join('');
     rows.push(`<div class="mrow ${cur ? 'cur' : ''} ${done ? 'done' : ''}">${stops ? `<div class="mstops">${stops}</div>` : ''}<div class="row"><span class="sp">${label}${boss ? ' <span class="r">BOSS</span>' : ''}${M[st].elite ? ' <span class="y">ELITE?</span>' : ''}</span>${h ? `<span class="${h.won ? 'g' : 'r'}">${h.won ? 'W' : 'L'} ${h.us}-${h.them}${h.elite ? ' ELITE' : ''}</span>` : cur ? '<span class="y">NEXT</span>' : ''}</div></div>`);
   }
@@ -972,7 +974,7 @@ function screenClub() {
       <div class="stats" style="font-size:19px;margin-bottom:6px"><span>BATS ${cmp(my.bat, theirBat)}</span><span>ARM ${cmp(my.sp, theirSp)}</span></div>
       <div>${opp.quirks.map(q => `<span class="chip q">${E.QUIRKS[q].name}</span>`).join('') || '<span class="dim">No special tricks.</span>'}</div>
       <div class="dim" style="font-size:18px">${opp.quirks.map(q => E.QUIRKS[q].desc).join(' ')}</div>
-      ${opp.bossId ? bossPanel(opp.bossId, opp.pitchers[0]) : ''}
+      ${opp.bossLv >= 3 ? bossPanel(opp.bossId, opp.pitchers[0], opp.bossLv) : skillChip(opp)}
     </div>
     ${stopHTML()}
     ${rewards}
@@ -1047,12 +1049,17 @@ function screenClub() {
   T.push(['club_play', 'When you\'re set, play ball. Your progress saves after every at-bat.', '#play']);
   tips(T);
 }
-function bossPanel(id, ace) {
-  const B = E.BOSSES[id];
-  return `<div class="boss" id="bosspanel"><div class="row"><span class="bosstag">BOSS</span><h2 class="sp">${B.name}</h2></div>
+function skillChip(opp) {
+  const B = E.BOSSES[opp.bossId]; if (!B) return '';
+  const lv = opp.bossLv || 1, why = opp.rival ? 'RIVALRY GAME' : lv === 2 ? 'ELITE' : 'REGULAR SEASON';
+  return `<div class="skill"><span class="bosstag sm">SKILL LV ${lv}</span> <span class="y">${B.name}</span> <span class="dim">${why}</span><div class="dim" style="font-size:18px">${E.bossRules(opp.bossId, lv).join(' ')} Grows every playoff round.</div></div>`;
+}
+function bossPanel(id, ace, lv) {
+  const B = E.BOSSES[id]; lv = lv || 6;
+  return `<div class="boss" id="bosspanel"><div class="row"><span class="bosstag">BOSS LV ${lv}</span><h2 class="sp">${B.name}</h2></div>
     <p class="bossline">${B.tag}</p>
     ${ace ? `<div class="row" style="margin:6px 0"><img class="pt" src="${portrait(ace, '#1a1c2c')}" alt=""><div class="sp"><div class="bossace">${tierBadge(ace)}${ace.name}</div><div class="stats"><span>STF <b>${SC(ace.stf)}</b></span><span>CTL <b>${SC(ace.ctl)}</b></span><span>STA <b>${ace.sta}</b></span><span class="c">MOVE ${dn(ace.md)}</span></div></div></div>` : ''}
-    <ul class="rules">${B.rules.map(r => `<li>${r}</li>`).join('')}</ul></div>`;
+    <ul class="rules">${E.bossRules(id, lv).map(r => `<li>${r}</li>`).join('')}</ul></div>`;
 }
 function itemCard(it, i, kind, free) {
   const attr = kind === 'rw' ? `data-rw="${i}"` : `data-shop="${i}"`;
@@ -1144,13 +1151,13 @@ function screenGame() {
   $('#set').onclick = () => { snd('click'); showSettings(true); };
   Field.mount(); Field.setColors(G.oppColors, G.usColors);
   updateBoard(G); Field.setState(G);
-  const intro = G.bossId && !G.bossIntro ? new Promise(res => {
+  const intro = (G.bossLv || 0) >= 3 && !G.bossIntro ? new Promise(res => {
     G.bossIntro = true; saveRun();
     snd('hr');
     const m = modal(`<div class="center"><span class="bosstag">BOSS</span></div><div class="center big">${E.BOSSES[G.bossId].name}</div>
       <p class="center" style="font-size:20px">The ${G.oppName} ${E.BOSSES[G.bossId].tag.toLowerCase().replace(/^they /, '')}</p>
-      ${bossPanel(G.bossId, G.t.opp.pitchers[0])}
-      <p class="dim" style="font-size:18px">Mix up your calls. Watch the red READ tags on every button.</p>
+      ${bossPanel(G.bossId, G.t.opp.pitchers[0], G.bossLv)}
+      ${G.bossId === 'signs' ? '<p class="dim" style="font-size:18px">Mix up your calls. Watch the red READ tags on every button.</p>' : ''}
       <button class="btn go" id="x">PLAY BALL</button>`, mm => { $('#x', mm).onclick = () => { snd('click'); closeModal(mm); res(); }; });
   }) : Promise.resolve();
   intro.then(() => tips([['game_field', 'The sim plays itself. In the <span class="y">TOP</span> of each inning they bat. In the <span class="y">BOTTOM</span> you bat. Every game picks up in the 7th, scoreless: three innings to win it. Under the field: who\'s up, who\'s pitching, and the pitcher\'s <span class="g">gas</span> bar.', '#fw']])).then(() => loop());
@@ -1219,7 +1226,7 @@ function askDecision(G, pa) {
       <div class="situ">${situation(G)}${tired ? ' <span class="r">ARM IS WINDED!</span>' : ''}</div>
       <div class="dline">${diceLine(S)}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
 
-      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}<small class="dh">${apprs[k].dice}</small>${needBlock(needs[k], bat, k === 'normal', needs.normal)}</button>`; }).join('')}</div>`;
+      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId === 'signs' ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}<small class="dh">${apprs[k].dice}</small>${needBlock(needs[k], bat, k === 'normal', needs.normal)}</button>`; }).join('')}</div>`;
       const sp = [];
       if (bat) {
         if (pa.canSteal) { const sn = E.stealNeed(G); sp.push(`<button class="btn" data-x="steal">STEAL ${sn.third ? '3RD' : '2ND'}<small>d20 + ${sn.die}: need ${sn.need}+</small></button>`); }
@@ -1255,7 +1262,7 @@ function askDecision(G, pa) {
       T.push(['pitch', 'Now you\'re pitching. <span class="y">ATTACK</span> gets strikeouts but serves up homers. <span class="y">NIBBLE</span> avoids damage but walks guys.', '#panel']);
       if (pa.gas <= 0 && pa.canPull) T.push(['tired', 'Your pitcher is <span class="r">gassed</span>. Tired arms get crushed. <span class="y">PULL</span> brings in a fresh reliever. You only have two.', '[data-x="pull"]']);
     }
-    if (G.bossId) T.push(['boss', 'Boss rules: every call you repeat gets <span class="r">READ</span>. The tag and the odds on each button show it. Switch it up, save CLUTCH for big spots, and burn <span class="y">CHANGE SIGNS</span> when they have you figured out.', '#panel']);
+    if (G.bossId === 'signs') T.push(['boss', 'Boss rules: every call you repeat gets <span class="r">READ</span>. The tag and the odds on each button show it. Switch it up, save CLUTCH for big spots, and burn <span class="y">CHANGE SIGNS</span> when they have you figured out.', '#panel']);
     T.push(['dice', 'Before the swing, the pitcher rolls for control. Miss the number twice and it\'s a walk. Then the hitter swings: the number on each button is what he needs on the d20.', '.dline']);
     if (iDie) T.push(['insp', 'This hitter is hot. <span class="y">INSPIRE</span> adds a d' + iDie + ' to his swing, once a game.', '#insp']);
     if (pa.canClutch) T.push(['clutch', '<span class="y">CLUTCH</span> gives ADVANTAGE: roll two d20s, keep the best. You get 3 a game. Tap it to arm it, then pick your play.', '#cl']);
@@ -1456,7 +1463,13 @@ const ACH = [
   { id: 'elite',      t: 'easy',   name: 'Big Game',         desc: 'Win an Elite game.' },
   { id: 'high_roller', t: 'easy',  name: 'High Roller',      desc: 'Win a bet from the Bookie.' },
   { id: 'trickster',  t: 'hard',   name: 'Trickster',        desc: 'Use 10 dice tricks in one run.' },
-  { id: 'slayer',     t: 'hard',   name: 'Boss Slayer',      desc: 'Beat all four playoff bosses in one run.' },
+  { id: 'slayer',     t: 'hard',   name: 'Boss Slayer',      desc: 'Beat 6 different boss skills in one run.' },
+  { id: 'full_pockets', t: 'easy', name: 'Full Pockets',     desc: 'Carry 3 dice tricks at once.' },
+  { id: 'bad_blood',  t: 'hard',   name: 'Bad Blood',        desc: 'Win 4 rivalry games in one season.' },
+  { id: 'seen_all',   t: 'hard',   name: 'Seen It All',      desc: 'Beat all 8 boss skills, across every run.' },
+  { id: 'tourist',    t: 'hard',   name: 'Tourist',          desc: 'Visit all 6 off-day stops in one run.' },
+  { id: 'cursed2',    t: 'secret', name: 'Hexed',            desc: 'Carry 2 cursed relics at once.' },
+  { id: 'rigged',     t: 'secret', name: 'Rigged',           desc: 'Homer off a Weighted Die.' },
   // secret
   { id: 'crit_fail',  t: 'secret', name: 'Critical Fail',    desc: 'Strike out on a natural 1.' },
   { id: 'crit_hr',    t: 'secret', name: 'Critical Hit',     desc: 'Turn a natural 20 into a home run.' },
@@ -1519,6 +1532,7 @@ function achEvent(G, ev) {
   if (ev.type !== 'pa') return;
   if (ev.side === 'us') {
     const hit = ['1B', '2B', '3B', 'HR'].includes(ev.code);
+    if (ev.code === 'HR' && ev.trick === 'weighted') unlock('rigged');
     if (ev.code === 'HR') { unlock('first_hr'); if (++A.hr >= 3) unlock('fireworks'); }
     if (ev.slam) unlock('slam');
     if (R && R.crit) unlock('nat20');
@@ -1540,6 +1554,9 @@ function achRoster() {
   if (!run) return;
   const club = run.lineup.concat(run.pitchers);
   if (run.relics.length >= 3) unlock('relics3');
+  if ((run.tricks || []).length >= 3) unlock('full_pockets');
+  if (run.relics.filter(k => E.RELICS[k] && E.RELICS[k].curse).length >= 2) unlock('cursed2');
+  if ((run.stopsVisited || []).length >= 6) unlock('tourist');
   if (run.mode === 'seeded') unlock('code');
   if (run.lineup.filter(p => p.tier === 'L').length >= 4) unlock('legends4');
   if (club.some(p => (p.lvl || 1) >= 2)) unlock('level_up');
@@ -1551,7 +1568,11 @@ function achGame(G, won) {
   const A = G.ach || { down: 0 };
   const lastH = run.history[run.history.length - 1];
   if (won && G.elite) unlock('elite');
-  if (lastH && won && G.bossId) { run.bossWins = Array.from(new Set((run.bossWins || []).concat(G.bossId))); if (['shift', 'heat', 'charms', 'signs'].every(b => run.bossWins.includes(b))) unlock('slayer'); }
+  if (won && G.bossId) {
+    run.bossWins = Array.from(new Set((run.bossWins || []).concat(G.bossId))); if (run.bossWins.length >= 6) unlock('slayer');
+    meta.bossBeat = Array.from(new Set((meta.bossBeat || []).concat(G.bossId))); saveMeta(); if (Object.keys(E.BOSSES).every(b => meta.bossBeat.includes(b))) unlock('seen_all');
+  }
+  if (run.history.filter(h => h.rival && h.won).length >= 4) unlock('bad_blood');
   if (won) {
     unlock('first_win');
     if (G.score.opp === 0) unlock('shutout');
