@@ -16,9 +16,9 @@ let settings = Object.assign({ mode: 'key', sound: true, fast: false }, store.ge
 const SPEEDS = ['normal', 'fast', 'turbo'];
 if (!SPEEDS.includes(settings.speed)) settings.speed = settings.speed === 'turbo' ? 'turbo' : 'fast';
 const SPEED = {
-  normal: { anim: 0.75, pre: 150, post: 300, postRun: 600, pull: 400, dice: 650, read: 1300 },
-  fast:   { anim: 0.4,  pre: 30,  post: 90,  postRun: 280, pull: 180, dice: 330, read: 800 },
-  turbo:  { anim: 0.16, pre: 0,   post: 25,  postRun: 110, pull: 60,  dice: 120, read: 450 },
+  normal: { anim: 0.75, pre: 150, post: 300, postRun: 600, pull: 400, dice: 650, read: 3200 },
+  fast:   { anim: 0.4,  pre: 30,  post: 90,  postRun: 280, pull: 180, dice: 330, read: 2400 },
+  turbo:  { anim: 0.16, pre: 0,   post: 25,  postRun: 110, pull: 60,  dice: 120, read: 1600 },
   instant:{ anim: 0.05, pre: 0,   post: 4,   postRun: 45,  pull: 20,  dice: 0,   read: 0 },
 };
 const speedFor = auto => SPEED[auto ? ['fast', 'turbo', 'instant'][SPEEDS.indexOf(settings.speed)] : settings.speed];
@@ -1273,7 +1273,14 @@ async function animate(G, ev, auto) {
   if (ev.type === 'pull') await sleep(sp.pull);
   updateBoard(G);
   await sleep(ev.runs || ev.code === 'HR' ? sp.postRun : sp.post);
-  if (ev.roll && !auto) await sleep(sp.read);
+  if (ev.roll && !auto) {
+    // hold the readout; a tap on it moves on early
+    const pn = $('#panel'), rp = pn && pn.querySelector('.rollp');
+    if (rp) { rp.insertAdjacentHTML('beforeend', '<div class="dim tapon">TAP TO CONTINUE</div>'); }
+    await new Promise(res => { const t = setTimeout(res, sp.read); if (pn) pn.onclick = () => { clearTimeout(t); res(); }; });
+    if (pn) pn.onclick = null;
+    const tg = pn && pn.querySelector('.tapon'); if (tg) tg.remove();
+  }
 }
 
 async function loop() {
