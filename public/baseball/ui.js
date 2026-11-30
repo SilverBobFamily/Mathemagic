@@ -884,6 +884,7 @@ function screenClub() {
   $('#reroll').onclick = () => { if (E.rerollShop(run)) { snd('buy'); saveRun(); screenClub(); } else snd('bad'); };
   $$('[data-rw]').forEach(b => b.onclick = () => claim(+b.dataset.rw));
   $$('[data-shop]').forEach(b => b.onclick = () => buy(+b.dataset.shop));
+  $$('[data-hold]').forEach(b => b.onclick = () => { if (E.toggleHold(run, +b.dataset.hold)) { snd('click'); saveRun(); const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y; } else { snd('bad'); modal(`<h2>HOLDS FULL</h2><p>You can hold ${E.HOLD_MAX} items. Release one first.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); } });
   $$('[data-ln]').forEach(b => b.onclick = () => {
     const i = +b.dataset.ln; snd('click');
     if (sel == null) sel = i; else { if (sel !== i) { if (lineMode === 'order') E.swapOrder(run, sel, i); else E.swapPositions(run, sel, i); saveRun(); } sel = null; }
@@ -918,7 +919,7 @@ function screenClub() {
   T.push(['playbook', 'You can always steal. Everything else in your <span class="y">PLAYBOOK</span> (bunts, take, nibble, walks, infield in) shows up in the shop as cards. Relic slots grow too: one more every 3 wins.', '#playhead']);
   T.push(['morale', 'Players have <span class="y">morale</span>. Fired-up players hit and pitch better, slumping ones worse. Win games, give pep talks, and don\'t demote your stars.', '#moralebox']);
   T.push(['club_opp', 'Scouting report on your next opponent. <span class="g">Green</span> means you have the edge. <span class="r">Red chips</span> are their tricks. Plan around them.', '#oppcard']);
-  T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits.', '#shophead']);
+  T.push(['club_shop', 'Gold buys <span class="y">relics</span>, <span class="y">free agents</span> and <span class="y">training</span>. You earn more every game, more for wins. Reroll if nothing fits. Can\'t afford something? <span class="y">HOLD</span> it: it stays in the shop, but costs $1 more every game you wait.', '#shophead']);
   T.push(['club_lineup', 'Your lineup. Tap two players to swap them. Top of the order bats most, so stack your best hitters up there.', '#lineuphead']);
   T.push(['club_play', 'When you\'re set, play ball. Your progress saves after every at-bat.', '#play']);
   tips(T);
@@ -941,7 +942,8 @@ function itemCard(it, i, kind, free) {
   else if (it.t === 'play') { const pl = E.PLAYS[it.id]; body = `<div class="nm g">${pl.name}</div><div class="kind">PLAYBOOK CARD</div><div class="d">${pl.desc}</div>`; }
   else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? (p.pos || '') + ' HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
   const tcls = it.p ? 'tier-' + tierOf(it.p) : '';
-  return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button></div>`;
+  const hold = kind === 'shop' && !it.sold ? `<button class="btn sm hold ${it.held ? 'on' : ''}" data-hold="${i}">${it.held ? 'HELD' : 'HOLD'}<small>${it.held ? (it.heldFor ? 'held ' + it.heldFor + ' game' + (it.heldFor > 1 ? 's' : '') + ', ' : '') + '+$1 a game' : 'save for later'}</small></button>` : '';
+  return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''} ${it.held ? 'held' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button>${hold}</div>`;
 }
 async function placeItem(it) {
   // returns true if applied
