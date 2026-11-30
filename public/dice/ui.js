@@ -1,4 +1,4 @@
-/* DIAMOND DICE - UI, pixel renderer, screens. Depends on engine.js (window.Engine). */
+/* HIT POINTS - UI, pixel renderer, screens. Depends on engine.js (window.Engine). */
 (function () {
 'use strict';
 const E = window.Engine;
@@ -386,7 +386,7 @@ function screenTitle() {
   const has = !!sv;
   mount(`<div class="screen title">
     <img class="ballbig" src="${ballIcon()}" alt="">
-    <h1 class="logo">DIAMOND<br>DICE</h1>
+    <h1 class="logo">HIT<br>POINTS</h1>
     <p class="tag">A BASEBALL ROGUELITE. ROLL FOR IT.</p>
     <div class="row" style="flex-direction:column;gap:12px;width:100%;align-items:center">
       ${has ? `<button class="btn go" id="b-cont">CONTINUE<small>${runLabel(sv)}</small><small>autosaved ${ago(sv.savedAt)}</small></button>` : ''}
@@ -1668,7 +1668,7 @@ function recapHTML() {
 }
 function recapText() {
   const R = run.rec || {}, mvp = mvpOf(), t = E.teamName(run.team);
-  return [`DIAMOND DICE: ${t} went ${run.wins}-${run.losses}${run.champion ? ' and WON THE WORLD SERIES' : ''}.`,
+  return [`HIT POINTS: ${t} went ${run.wins}-${run.losses}${run.champion ? ' and WON THE WORLD SERIES' : ''}.`,
     run.mgr ? 'Manager: ' + E.MANAGERS[run.mgr].name : '',
     mvp ? `MVP: ${mvp.name} (${mvp.h} H, ${mvp.hr} HR)` : '',
     R.best ? `Biggest hit: ${R.best.name}, ${R.best.dmg} damage` : '',
