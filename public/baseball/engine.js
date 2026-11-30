@@ -746,11 +746,27 @@ function resolveEvent(run, idx) {
 
 function makeTraining(h, n) { return sample(h, Object.keys(TRAINING), n); }
 function rosterNames(run) { return new Set(run.lineup.concat(run.pitchers).map(p => p.name)); }
+/* Hold a shop item you can't afford yet. It survives rerolls and new shops, but costs $1 more every game you hold it. */
+const HOLD_MAX = 2;
+function toggleHold(run, i) {
+  const it = run.shop && run.shop[i]; if (!it || it.sold) return false;
+  if (it.held) { it.held = false; return true; }
+  if (run.shop.filter(x => x.held && !x.sold).length >= HOLD_MAX) return false;
+  it.held = true; it.heldFor = it.heldFor || 0; return true;
+}
+function heldItems(run) {
+  return (run.shop || []).filter(x => x.held && !x.sold && !(x.t === 'relic' && run.relics.includes(x.id)) && !(x.t === 'play' && run.plays && run.plays.includes(x.id)));
+}
 function makeShop(run) {
+  const keep = heldItems(run);
+  return keep.concat(makeShopFresh(run, keep));
+}
+function makeShopFresh(run, keep) {
   const h = run;
   TAKEN = rosterNames(run); POOL = run.namePool || null;
+  (keep || []).forEach(x => { if (x.p) TAKEN.add(x.p.name); });
   const q = stageQuality(run.stage);
-  const owned = new Set(run.relics);
+  const owned = new Set(run.relics.concat((keep || []).filter(x => x.t === 'relic').map(x => x.id)));
   const relicPool = Object.keys(RELICS).filter(k => !owned.has(k) && relicPack(k) <= (cfgOf(run).relicPack || 0));
   const items = [];
   const cfg = cfgOf(run), up = cfg.priceUp, lift = Math.min(1, run.stage / 16), lx = cfg.legendX;
@@ -764,7 +780,7 @@ function makeShop(run) {
     const p2 = !wantArm ? genBatter(h, q, null, 0.4, rollTier(h, lift2, lx)) : genPitcher(h, q, chance(h, 0.45) ? 'sp' : 'rp', 0.5, rollTier(h, lift2, lx));
     items.push({ t: p2.kind === 'bat' ? 'bat' : 'pit', p: p2, price: playerPrice(p2, run.stage) + up });
   }
-  const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k));
+  const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k) && !(keep || []).some(x => x.t === 'play' && x.id === k));
   if (lockedPlays.length) { const id = pick(h, lockedPlays); items.push({ t: 'play', id, price: 4 + up }); }
   makeTraining(h, nTrain).forEach(id => items.push({ t: 'train', id, price: 3 + up }));
   TAKEN = null; POOL = null;
@@ -1430,6 +1446,7 @@ function finishGame(run, G) {
   if (!isEndless(run) && run.stage >= TOTAL_STAGES) { run.done = true; run.champion = true; run.phase = 'over'; return info; }
   run.phase = 'club'; run.rerolls = 0;
   run.rewards = won ? makeRewards(run) : null;
+  heldItems(run).forEach(x => { x.price += 1; x.heldFor = (x.heldFor || 0) + 1; });
   run.shop = makeShop(run);
   if (run.mode === 'trade') run.trades = makeTradeOffers(run);
   maybeEvent(run);
@@ -1444,6 +1461,7 @@ function allPlayers() {
 }
 
 const api = {
+  toggleHold, HOLD_MAX,
   makeTradeTeam, swapPitchers, autoLineup, bestFielding, unlockFlix: PDB.unlockFlix, FLIX_LIST: PDB.FLIX_LIST,
   MOODS, moodOf, morOf, teamMorale, outOfPos, teamDef, swapOrder, swapPositions, normalizeRun,
   SEEDS, codeInfo, makeSeedTeam, normCode,

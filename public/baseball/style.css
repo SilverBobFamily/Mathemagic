@@ -283,3 +283,6 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 @media (prefers-reduced-motion:reduce){#banner.slam,.bigshake,.shine{animation:none}#banner.slam{opacity:1}}
 
 .btn.auto{width:100%;margin-top:4px}
+
+.card .btn.hold{margin-top:4px}
+.card.held{outline:3px dashed #ffcd75;outline-offset:-3px}
