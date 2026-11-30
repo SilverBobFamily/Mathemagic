@@ -24,7 +24,7 @@ const SPEED = {
 const speedFor = auto => SPEED[auto ? ['fast', 'turbo', 'instant'][SPEEDS.indexOf(settings.speed)] : settings.speed];
 const nextSpeed = () => { settings.speed = SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % 3]; settings.fast = settings.speed !== 'normal'; saveSettings(); };
 let meta = Object.assign({ runs: 0, best: 0, titles: 0, bestWins: 0, onboarded: false, tips: {}, tipsOff: false, lastTeam: null, hof: {}, pressure: 0, daily: {}, gauntletBest: 0 }, store.get('ddice.meta', {}));
-const saveMeta = () => store.set('ddice.meta', meta);
+const saveMeta = () => { if (!window.__noAutosave) store.set('ddice.meta', meta); };
 if (window.Engine && Engine.setUnlocked) Engine.setUnlocked(Object.keys(meta.ach || {}));
 meta.trophies = meta.trophies || [];
 /* titles won before the Trophy Case existed still get a trophy */
@@ -55,6 +55,7 @@ function flashSaved() {
 function saveRun(quiet) {
   if (!run) return;
   run.savedAt = Date.now();
+  if (window.__noAutosave) return;
   try { localStorage.setItem('ddice.run', JSON.stringify(run)); if (!quiet) flashSaved(); } catch (e) {}
 }
 function runLabel(r) {
@@ -109,6 +110,26 @@ const SND = {
   steal: [[500, 0.04], [700, 0.04], [900, 0.05]],
 };
 const snd = k => beep(SND[k]);
+SND.crit = [[784, 0.05], [988, 0.05], [1175, 0.05], [1568, 0.18]];
+SND.nat1 = [[200, 0.08, 'sawtooth'], [140, 0.22, 'sawtooth']];
+/* dice clatter: short filtered noise bursts */
+let noiseBuf = null;
+function rattle(n) {
+  if (!settings.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.05, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+    let t = ac.currentTime;
+    for (let i = 0; i < (n || 1); i++) {
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 2200; f.Q.value = 4; g.gain.value = 0.35;
+      s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t); t += 0.035 + Math.random() * 0.03;
+    }
+  } catch (e) {}
+}
+/* vibration: Android browsers only. iPhone browsers don't allow it. */
+function buzz(p) { if (settings.vibe === false) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
 /* ---------- portraits ---------- */
 const SKIN = ['#ffcd75', '#e8a87c', '#c68642', '#8d5524'];
@@ -392,7 +413,8 @@ function screenTitle() {
       ${has ? `<button class="btn go" id="b-cont">CONTINUE<small>${runLabel(sv)}</small><small>autosaved ${ago(sv.savedAt)}</small></button>` : ''}
       <button class="btn ${has ? '' : 'go'}" id="b-new">${meta.onboarded ? 'NEW RUN' : 'PLAY BALL'}</button>
       <button class="btn gold" id="b-fo">FRONT OFFICE<small>${meta.fans} fans to spend</small></button>
-      <button class="btn" id="b-ach">ACHIEVEMENTS<small>${ACH.filter(a => hasAch(a.id)).length} of ${ACH.length}</small></button>
+      <div class="grid2" style="width:100%"><button class="btn" id="b-ach">ACHIEVEMENTS<small>${ACH.filter(a => hasAch(a.id)).length} of ${ACH.length}</small></button><button class="btn" id="b-col">COLLECTION</button></div>
+      <div class="grid2" style="width:100%"><button class="btn" id="b-his">RUN HISTORY</button><button class="btn" id="b-lb">DAILY BOARD</button></div>
       <button class="btn" id="b-tro">TROPHY CASE<small>${meta.trophies.length} ${meta.trophies.length === 1 ? 'trophy' : 'trophies'}</small></button>
       <button class="btn" id="b-hof">HALL OF FAME</button>
       <button class="btn" id="b-help">HOW TO PLAY</button>
@@ -404,6 +426,9 @@ function screenTitle() {
   $('#b-hof').onclick = () => { snd('click'); screenHof(); };
   $('#b-tro').onclick = () => { snd('click'); screenTrophies(); };
   $('#b-ach').onclick = () => { snd('click'); screenAch(); };
+  $('#b-col').onclick = () => { snd('click'); screenCollection(); };
+  $('#b-his').onclick = () => { snd('click'); screenHistory(); };
+  $('#b-lb').onclick = () => { snd('click'); screenLeaderboard(); };
   $('#b-fo').onclick = () => { snd('click'); screenFrontOffice(); };
   if (has) $('#b-cont').onclick = () => { snd('click'); run = E.normalizeRun(store.get('ddice.run', null)); if (!run) return screenTitle(); resume(); };
   $('#b-help').onclick = () => { snd('click'); showHelp(); };
@@ -443,12 +468,16 @@ function showSettings(inGame) {
     <h3>DECISIONS</h3>
     ${modes.map(([k, n, d]) => `<button class="btn ${settings.mode === k ? 'on' : ''}" data-m="${k}">${n}<small>${d}</small></button>`).join('')}
     <div class="grid2"><button class="btn ${settings.speed !== 'normal' ? 'on' : ''}" id="fast">SPEED: ${settings.speed.toUpperCase()}<small>auto at-bats go one notch faster</small></button><button class="btn ${settings.sound ? 'on' : ''}" id="snd">SOUND: ${settings.sound ? 'ON' : 'OFF'}</button></div>
+    <button class="btn ${settings.vibe !== false ? 'on' : ''}" id="vibe">VIBRATION: ${settings.vibe !== false ? 'ON' : 'OFF'}<small>${navigator.vibrate ? 'buzz on homers, crits and wins' : 'not supported by this browser (iPhone browsers block it)'}</small></button>
+    ${inGame ? '' : `<button class="btn gold" id="cloud">CLOUD SAVE: ${meta.cloud && meta.cloud.code ? 'ON' : 'OFF'}<small>${meta.cloud && meta.cloud.code ? 'synced ' + (meta.cloud.at ? ago(meta.cloud.at) : 'not yet') : 'play on more than one device'}</small></button>`}
     <button class="btn ${meta.tipsOff ? '' : 'on'}" id="tips">COACH TIPS: ${meta.tipsOff ? 'OFF' : 'ON'}</button>
     ${inGame ? '<button class="btn warn" id="quit">SAVE AND QUIT TO TITLE</button>' : '<button class="btn" id="replay">REPLAY TUTORIAL</button><button class="btn" id="restore">RESTORE A BACKUP<small>Last 3 between-game autosaves</small></button>'}
     <button class="btn go" id="x">CLOSE</button>`;
     $$('[data-m]', m).forEach(b => b.onclick = () => { settings.mode = b.dataset.m; saveSettings(); snd('click'); render(m); });
     $('#fast', m).onclick = () => { nextSpeed(); snd('click'); render(m); };
     $('#snd', m).onclick = () => { settings.sound = !settings.sound; saveSettings(); snd('click'); render(m); };
+    $('#vibe', m).onclick = () => { settings.vibe = settings.vibe === false; saveSettings(); buzz(50); snd('click'); render(m); };
+    const cb = $('#cloud', m); if (cb) cb.onclick = () => { snd('click'); closeModal(m); showCloud(); };
     $('#x', m).onclick = () => { snd('click'); closeModal(m); };
     $('#tips', m).onclick = () => { meta.tipsOff = !meta.tipsOff; saveMeta(); snd('click'); render(m); };
     if (!inGame) $('#restore', m).onclick = () => { snd('click'); closeModal(m); showBackups(); };
@@ -458,6 +487,64 @@ function showSettings(inGame) {
   const m = modal('', null); render(m);
 }
 let quitGame = false;
+/* ---------- cloud save: a secret sync code, no login ---------- */
+const CLOUD_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCloudCode() { const a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, x => CLOUD_ABC[x % CLOUD_ABC.length]).join(''); }
+const fmtCode = c => c.replace(/(.{4})(.{4})(.{4})/, '$1-$2-$3');
+const normCodeIn = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function cloudPush(force) {
+  const cl = meta.cloud; if (!cl || !cl.code) return false;
+  if (!force && cl.at && Date.now() - cl.at < 20000) return false;
+  try {
+    const data = { v: 1, meta, run: store.get('ddice.run', null), settings, at: Date.now() };
+    const r = await fetch('/api/hp/save', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: cl.code, data }) });
+    if (!r.ok) throw new Error('save ' + r.status);
+    meta.cloud.at = Date.now(); meta.cloud.err = null; saveMeta(); return true;
+  } catch (e) { meta.cloud.err = String(e.message || e); saveMeta(); return false; }
+}
+async function cloudPull(code) {
+  const r = await fetch('/api/hp/save?code=' + encodeURIComponent(code));
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('load ' + r.status);
+  return (await r.json()).data;
+}
+function showCloud() {
+  const cl = meta.cloud || {};
+  const m = modal(`<h2>CLOUD SAVE</h2>
+    ${cl.code ? `<p style="font-size:20px;line-height:1.4">Your sync code:</p><div class="code">${fmtCode(cl.code)}</div>
+      <p class="dim" style="font-size:18px">Type it on another device to load this progress there. Anyone with the code can load your save, so keep it to yourself. Syncs after every game.</p>
+      <p class="dim" style="font-size:18px">Last sync: ${cl.at ? ago(cl.at) : 'never'}${cl.err ? ' <span class="r">(' + cl.err + ')</span>' : ''}</p>
+      <div class="grid2"><button class="btn" id="copy">COPY CODE</button><button class="btn gold" id="now">SYNC NOW</button></div>
+      <button class="btn warn" id="off">TURN OFF ON THIS DEVICE</button>`
+    : `<p style="font-size:20px;line-height:1.4">Back up your achievements, unlocks, trophies and current run, and pick them up on another device. No account needed: you get a secret code.</p>
+      <button class="btn gold" id="on">TURN ON CLOUD SAVE</button>`}
+    <h3>LOAD FROM ANOTHER DEVICE</h3>
+    <input id="cin" class="cin" placeholder="XXXX-XXXX-XXXX" maxlength="16" autocapitalize="characters" autocomplete="off">
+    <button class="btn" id="load">LOAD</button><p class="r" id="cmsg" style="font-size:18px"></p>
+    <button class="btn go" id="x">CLOSE</button>`);
+  const msg = t => { $('#cmsg', m).textContent = t; };
+  $('#x', m).onclick = () => { snd('click'); closeModal(m); };
+  const on = $('#on', m); if (on) on.onclick = async () => { meta.cloud = { code: newCloudCode() }; saveMeta(); snd('buy'); const ok = await cloudPush(true); closeModal(m); showCloud(); if (!ok) setTimeout(() => { const mm = $('#cmsg'); if (mm) mm.textContent = 'Saved locally; the first upload failed. Check your connection and tap SYNC NOW.'; }, 50); };
+  const cp = $('#copy', m); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(cl.code)); cp.textContent = 'COPIED'; } catch (e) { msg('Copy failed. Write it down: ' + fmtCode(cl.code)); } };
+  const nw = $('#now', m); if (nw) nw.onclick = async () => { nw.textContent = 'SYNCING...'; const ok = await cloudPush(true); closeModal(m); showCloud(); if (!ok) setTimeout(() => { const mm = $('#cmsg'); if (mm) mm.textContent = 'Sync failed. Are you online?'; }, 50); };
+  const off = $('#off', m); if (off) off.onclick = () => { meta.cloud = null; saveMeta(); snd('click'); closeModal(m); showCloud(); };
+  $('#load', m).onclick = async () => {
+    const code = normCodeIn($('#cin', m).value);
+    if (code.length !== 12) { msg('Codes are 12 letters and numbers.'); return; }
+    msg('Loading...');
+    let data; try { data = await cloudPull(code); } catch (e) { msg('Could not reach the server. Are you online?'); return; }
+    if (!data || !data.meta) { msg('No save found for that code.'); return; }
+    const when = data.at ? ago(data.at) : 'unknown';
+    $('#cmsg', m).innerHTML = `<span class="y">Found a save from ${when}: ${Object.keys(data.meta.ach || {}).length} achievements, ${data.meta.titles || 0} titles${data.run ? ', a run in progress' : ''}.</span><br><button class="btn warn" id="apply">REPLACE THIS DEVICE'S PROGRESS</button>`;
+    $('#apply', m).onclick = () => {
+      data.meta.cloud = { code, at: Date.now() };
+      store.set('ddice.meta', data.meta);
+      if (data.run) localStorage.setItem('ddice.run', JSON.stringify(data.run)); else store.del('ddice.run');
+      if (data.settings) store.set('ddice.set', data.settings);
+      window.__noAutosave = true; location.reload();
+    };
+  };
+}
 function showBackups() {
   const ring = store.get('ddice.bak', []);
   const m = modal(`<h2>BACKUPS</h2><p class="dim">Restoring replaces your current run.</p>${ring.length ? ring.map((b, i) => `<button class="btn" data-b="${i}">${runLabel(b.run)}<small>saved ${ago(b.at)}</small></button>`).join('') : '<p>No backups yet. One is made before every game.</p>'}<button class="btn go" id="x">CLOSE</button>`);
@@ -646,7 +733,7 @@ function screenManager() {
     <p class="dim">Your manager bends one rule for the whole run. More unlock through achievements.</p>
     ${Object.keys(M).map(k => { const ok = E.mgrOk(k, run), a = M[k].ach && ACH_BY[M[k].ach]; return `<button class="btn ${ok ? '' : 'lockd'}" data-mg="${k}" ${ok ? '' : 'disabled'}>${M[k].name}<small>${ok ? M[k].desc : 'LOCKED: earn ' + (a ? a.name : '?') + (a && a.t !== 'secret' ? ' (' + a.desc.replace(/\.$/, '') + ')' : '')}</small></button>`; }).join('')}
   </div>`);
-  $$('[data-mg]').forEach(b => b.onclick = () => { snd('buy'); E.setManager(run, b.dataset.mg); saveRun(); screenClub(); });
+  $$('[data-mg]').forEach(b => b.onclick = () => { snd('buy'); E.setManager(run, b.dataset.mg); collMark('mgr', b.dataset.mg); saveRun(); screenClub(); });
 }
 
 /* ---------- front office ---------- */
@@ -1319,12 +1406,14 @@ async function showRoll(ev, sp) {
   const panel = $('#panel'); if (!panel || !ev.roll) return;
   if (sp.dice) {
     panel.innerHTML = `<div class="panel rollp"><div class="tumble"><span id="tdie">20</span></div><div class="dim">${ev.roll.kind ? ev.roll.kind.toUpperCase() : 'ROLLING...'}</div></div>`;
-    snd('click');
-    const td = $('#tdie'), t0 = Date.now();
-    while (Date.now() - t0 < sp.dice) { td.textContent = 1 + Math.floor(Math.random() * 20); await sleep(45); }
+    rattle(3);
+    const td = $('#tdie'), t0 = Date.now(); let k = 0;
+    while (Date.now() - t0 < sp.dice) { td.textContent = 1 + Math.floor(Math.random() * 20); if (++k % 3 === 0) rattle(1); await sleep(45); }
   }
   lastRoll = ev;
   panel.innerHTML = `<div class="panel rollp">${rollHTML(ev)}</div>`;
+  const R = ev.roll;
+  if (R && R.crit) { snd('crit'); buzz(40); } else if (R && R.swing && R.swing.n === 1) { snd('nat1'); buzz([20, 40, 20]); }
 }
 let lastRoll = null;
 
@@ -1356,6 +1445,7 @@ async function animate(G, ev, auto) {
     bn.className = ''; void bn.offsetWidth; bn.className = 'show' + (ev.slam ? ' slam' : fast ? ' fast' : '');
   }
   if (ev.type !== 'pull') snd(sound);
+  if (ev.code === 'HR' && ev.side === 'us') buzz(ev.slam ? [80, 50, 80, 50, 200] : [60, 40, 120]);
   if (ev.code === 'HR') { const fw = $('#fw'); fw.classList.remove('shake', 'bigshake'); void fw.offsetWidth; fw.classList.add(ev.slam ? 'bigshake' : 'shake'); setTimeout(() => snd(ev.slam ? 'slam' : 'hr'), 250); }
   await Field.play(ev, ev.slam ? Math.max(sp.anim, 0.9) : sp.anim, G);
   if (ev.slam) await sleep(900);
@@ -1396,7 +1486,7 @@ async function loop() {
 }
 async function gameOver(G) {
   const won = G.winner === 'us';
-  snd(won ? 'win' : 'lose');
+  snd(won ? 'win' : 'lose'); if (won) buzz(G.walkoff ? [80, 60, 80, 60, 160] : 100);
   await sleep(300);
   const info = E.finishGame(run, G);
   if (run.done) {
@@ -1412,7 +1502,10 @@ async function gameOver(G) {
     saveMeta();
   } else backupRun();
   achGame(G, won);
+  if (run.done) logRun();
   saveRun();
+  cloudPush(true);
+  if (run.done && run.mode === 'daily') { (async () => { if (!meta.lbName) await askName(); if (meta.lbName && await postDaily()) saveRun(); })(); }
   if (info.bet && info.bet.won) unlock('high_roller');
   if (!won && !run.done) await tips([['loss', 'That\'s a <span class="r">strike</span>. Three losses and you\'re fired. Spend your gold, shore up the weak spots.', '.strikes']]);
   const m = modal(`<div class="center"><div class="big">${won ? (G.walkoff ? 'WALK-OFF!' : 'VICTORY') : 'DEFEAT'}</div></div>
@@ -1552,6 +1645,7 @@ function achEvent(G, ev) {
 /* the clubhouse: roster-wide checks */
 function achRoster() {
   if (!run) return;
+  run.relics.forEach(k => collMark('relic', k)); (run.tricks || []).forEach(k => collMark('trick', k)); if (run.mgr) collMark('mgr', run.mgr);
   const club = run.lineup.concat(run.pitchers);
   if (run.relics.length >= 3) unlock('relics3');
   if ((run.tricks || []).length >= 3) unlock('full_pockets');
@@ -1565,6 +1659,7 @@ function achRoster() {
 }
 /* after every game */
 function achGame(G, won) {
+  if (G.bossId) collMark('boss', G.bossId);
   const A = G.ach || { down: 0 };
   const lastH = run.history[run.history.length - 1];
   if (won && G.elite) unlock('elite');
@@ -1604,6 +1699,88 @@ function screenAch() {
     ${sec('easy', 'ROOKIE')}${sec('hard', 'ALL-STAR')}${sec('secret', 'SECRET')}
   </div>`);
   $('#back').onclick = () => { snd('click'); screenTitle(); };
+}
+
+/* ---------- collection: everything in the game, found or not ---------- */
+function collMark(kind, id) { if (!id) return; meta.coll = meta.coll || {}; const k = meta.coll[kind] || (meta.coll[kind] = {}); if (!k[id]) { k[id] = Date.now(); saveMeta(); } }
+const seen = (kind, id) => !!(meta.coll && meta.coll[kind] && meta.coll[kind][id]);
+function screenCollection() {
+  const gate = ach => { if (!ach || hasAch(ach)) return null; const a = ACH_BY[ach]; return a ? (a.t === 'secret' ? 'Unlock: a secret achievement' : 'Unlock: ' + a.name + ' (' + a.desc.replace(/\.$/, '') + ')') : 'Locked'; };
+  const card = (kind, id, name, desc, ach, extra) => {
+    const lock = gate(ach), got = seen(kind, id);
+    return `<div class="ach ${got ? 'got' : ''} ${lock ? 'lockd' : ''}"><div class="an">${lock && ACH_BY[ach] && ACH_BY[ach].t === 'secret' ? '???' : name}${extra || ''}</div><div class="ad">${lock && ACH_BY[ach] && ACH_BY[ach].t === 'secret' ? 'Keep playing.' : desc}</div><div class="aw">${lock ? lock : got ? 'FOUND' : 'NOT FOUND YET'}</div></div>`;
+  };
+  const sec = (title, kind, ids, render) => { const n = ids.filter(id => seen(kind, id)).length; return `<div class="sec"><h2>${title}</h2><span class="dim" style="font-size:18px">${n}/${ids.length}</span></div><div class="achs">${ids.map(render).join('')}</div>`; };
+  const R = E.RELICS, T = E.TRICKS, M = E.MANAGERS, B = E.BOSSES;
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">COLLECTION</h2><button class="btn sm" id="back">BACK</button></div>
+    <p class="dim">Everything in Hit Points. Found means it showed up on your team or you faced it.</p>
+    ${sec('MANAGERS', 'mgr', Object.keys(M), k => card('mgr', k, M[k].name, M[k].desc, M[k].ach))}
+    ${sec('RELICS', 'relic', Object.keys(R), k => card('relic', k, R[k].name, R[k].desc, R[k].ach, R[k].curse ? ' <span class="r">CURSED</span>' : ''))}
+    ${sec('DICE TRICKS', 'trick', Object.keys(T), k => card('trick', k, T[k].name, T[k].desc, T[k].ach))}
+    ${sec('BOSS SKILLS', 'boss', Object.keys(B), k => card('boss', k, B[k].name, B[k].tag + ' Teams: ' + Object.keys(E.TEAM_BOSS).filter(t => E.TEAM_BOSS[t] === k).join(', ') + '.', null))}
+  </div>`);
+  $('#back').onclick = () => { snd('click'); screenTitle(); };
+}
+
+/* ---------- run history ---------- */
+function logRun() {
+  if (!run || run.logged) return; run.logged = true;
+  const mvp = mvpOf(), last = run.history[run.history.length - 1] || {};
+  meta.log = [{ at: Date.now(), mode: run.mode, team: run.team, mgr: run.mgr || null, w: run.wins, l: run.losses, champ: !!run.champion, stage: run.stage, pressure: run.pressure || 0, code: run.code || null,
+    mvp: mvp ? mvp.name : null, end: run.champion ? null : (last.opp ? `${last.won ? 'W' : 'L'} ${last.us}-${last.them} vs ${last.opp}` : null), crits: (run.rec && run.rec.crits) || 0 }].concat(meta.log || []).slice(0, 60);
+  saveMeta();
+}
+function screenHistory() {
+  const L = meta.log || [];
+  const games = L.reduce((a, r) => a + r.w + r.l, 0), wins = L.reduce((a, r) => a + r.w, 0);
+  const mgrs = {}; L.forEach(r => { if (r.mgr) mgrs[r.mgr] = (mgrs[r.mgr] || 0) + 1; });
+  const fav = Object.keys(mgrs).sort((a, b) => mgrs[b] - mgrs[a])[0];
+  const modeName = k => (E.MODES[k] || { name: k }).name;
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">RUN HISTORY</h2><button class="btn sm" id="back">BACK</button></div>
+    <div class="px" style="font-size:21px;line-height:1.6">
+      RUNS <span class="y">${meta.runs || L.length}</span> &middot; TITLES <span class="y">${meta.titles || 0}</span><br>
+      GAMES <span class="y">${wins}-${games - wins}</span>${games ? ` <span class="dim">(${Math.round(100 * wins / games)}%)</span>` : ''}<br>
+      ${fav ? `FAVORITE MANAGER <span class="y">${E.MANAGERS[fav].name}</span><br>` : ''}
+      BEST GAUNTLET <span class="y">${meta.gauntletBest || 0}</span>
+    </div>
+    ${L.length ? L.map(r => `<div class="px hist ${r.champ ? 'champ' : ''}"><div class="row"><span class="sp y">${r.champ ? 'CHAMPIONS' : modeName(r.mode)}</span><span class="dim">${new Date(r.at).toLocaleDateString()}</span></div>
+      <div>${E.teamName(r.team)} &middot; <span class="${r.champ ? 'g' : ''}">${r.w}-${r.l}</span>${r.mode === 'season' && r.pressure ? ' &middot; Pressure ' + r.pressure : ''}${r.code ? ' &middot; CODE ' + r.code.toUpperCase() : ''}</div>
+      <div class="dim">${r.mgr ? E.MANAGERS[r.mgr].name + ' &middot; ' : ''}${r.mvp ? 'MVP ' + r.mvp : ''}${r.crits ? ' &middot; ' + r.crits + ' crits' : ''}</div>
+      ${r.end ? `<div class="r" style="font-size:18px">Ended: ${r.end}</div>` : ''}</div>`).join('') : '<p class="dim">No finished runs yet.</p>'}
+  </div>`);
+  $('#back').onclick = () => { snd('click'); screenTitle(); };
+}
+
+/* ---------- daily leaderboard ---------- */
+function ensurePid() { if (!meta.pid) { meta.pid = newCloudCode() + newCloudCode(); saveMeta(); } return meta.pid; }
+async function postDaily() {
+  if (!run || run.mode !== 'daily' || run.dailyPosted || !meta.lbName) return false;
+  try {
+    const r = await fetch('/api/hp/daily', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day: run.dateKey, pid: ensurePid(), name: meta.lbName, wins: run.wins, losses: run.losses, champ: !!run.champion, team: run.team }) });
+    if (!r.ok) return false;
+    run.dailyPosted = true; return true;
+  } catch (e) { return false; }
+}
+function askName() {
+  return new Promise(res => {
+    const m = modal(`<h2>DAILY LEADERBOARD</h2><p style="font-size:20px">Put your name on today's board?</p><input id="lbn" class="cin" maxlength="14" placeholder="NAME" value="${meta.lbName || ''}"><p class="dim" style="font-size:17px">Letters, numbers, spaces. 14 max. Everyone can see it.</p><div class="grid2"><button class="btn" id="no">NO THANKS</button><button class="btn go" id="yes">POST IT</button></div>`);
+    $('#no', m).onclick = () => { closeModal(m); res(false); };
+    $('#yes', m).onclick = () => { const n = ($('#lbn', m).value || '').trim().replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 14); if (!n) return; meta.lbName = n; saveMeta(); closeModal(m); res(true); };
+  });
+}
+async function screenLeaderboard(day) {
+  day = day || todayKey();
+  mount(`<div class="screen"><div class="top"><h2 class="sp">DAILY BOARD</h2><button class="btn sm" id="back">BACK</button></div><p class="dim">Today's Daily Game. Same team, same twists for everyone. Best records first.</p><div id="lb" class="px">Loading...</div></div>`);
+  $('#back').onclick = () => { snd('click'); screenTitle(); };
+  try {
+    const r = await fetch('/api/hp/daily?day=' + encodeURIComponent(day));
+    if (!r.ok) throw new Error();
+    const rows = (await r.json()).rows || [];
+    const me = meta.lbName;
+    $('#lb').innerHTML = rows.length ? `<table class="lbt"><tr class="dim"><th>#</th><th>NAME</th><th>W-L</th><th></th></tr>${rows.map((x, i) => `<tr class="${x.name === me ? 'y' : ''}"><td>${i + 1}</td><td>${x.name.replace(/[<>&]/g, '')}</td><td>${x.wins}-${x.losses}</td><td>${x.champ ? '<span class="g">CHAMP</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nobody has finished today\'s Daily Game yet. Be first.</p>';
+  } catch (e) { $('#lb').innerHTML = '<p class="r">Could not load the board. Are you online?</p>'; }
 }
 
 /* ---------- trophy case ---------- */
@@ -1648,7 +1825,7 @@ function screenEnd() {
     ${run.fansEarned ? `<p class="gold" style="font-size:14px">+${run.fansEarned} FANS</p><p class="dim" style="font-size:18px">Spend them in the Front Office. You have ${meta.fans}.</p>` : ''}
     ${run.unlocked ? `<p class="y" style="font-size:23px">PRESSURE ${run.unlocked} UNLOCKED</p>` : ''}
     ${run.gauntletUnlocked ? '<p class="y" style="font-size:23px">GAUNTLET UNLOCKED</p>' : ''}
-    ${run.mode === 'daily' ? '<p class="dim" style="font-size:20px">A new Daily Game drops tomorrow.</p>' : ''}
+    ${run.mode === 'daily' ? '<p class="dim" style="font-size:20px">A new Daily Game drops tomorrow.</p><button class="btn gold" id="lbend">SEE TODAY\'S BOARD</button>' : ''}
     <div class="px" style="width:100%;text-align:left;line-height:1.7;font-size:22px">
       RECORD <span class="y">${run.wins}-${run.losses}</span><br>
       HOME RUNS <span class="y">${run.stats.hr}</span><br>
@@ -1665,6 +1842,7 @@ function screenEnd() {
   store.del('ddice.run');
   $('#again').onclick = () => { snd('click'); screenModes(); };
   $('#home').onclick = () => { snd('click'); screenTitle(); };
+  const lbe = $('#lbend'); if (lbe) lbe.onclick = () => { snd('click'); screenLeaderboard(run.dateKey); };
   $('#share').onclick = async () => {
     snd('click'); const text = recapText();
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
@@ -1682,7 +1860,7 @@ function recapHTML() {
     ${run.mgr ? `MANAGER <span class="y">${E.MANAGERS[run.mgr].name}</span><br>` : ''}
     ${mvp ? `MVP <span class="y">${mvp.name}</span> <span class="dim">${mvp.h} H, ${mvp.hr} HR, ${mvp.rbi} RBI${mvp.crit ? ', ' + mvp.crit + ' crits' : ''}</span><br>` : ''}
     ${R.best ? `BIGGEST HIT <span class="y">${R.best.name}</span> <span class="dim">${R.best.dmg} damage (${({ '1B': 'single', '2B': 'double', '3B': 'triple', HR: 'home run' })[R.best.code]}) vs ${R.best.opp}</span><br>` : ''}
-    NATURAL 20s <span class="y">${R.crits || 0}</span> &middot; STRIKEOUTS <span class="y">${R.ks || 0}</span><br>
+    CRITS <span class="y">${R.crits || 0}</span> &middot; STRIKEOUTS <span class="y">${R.ks || 0}</span><br>
     ${run.tricksUsed ? `TRICKS USED <span class="y">${run.tricksUsed}</span><br>` : ''}
     ${run.code ? `REPLAY CODE <span class="y">${run.code.toUpperCase()}</span>` : ''}
   </div>`;
@@ -1693,7 +1871,7 @@ function recapText() {
     run.mgr ? 'Manager: ' + E.MANAGERS[run.mgr].name : '',
     mvp ? `MVP: ${mvp.name} (${mvp.h} H, ${mvp.hr} HR)` : '',
     R.best ? `Biggest hit: ${R.best.name}, ${R.best.dmg} damage` : '',
-    `Natural 20s: ${R.crits || 0}`,
+    `Crits: ${R.crits || 0}`,
     run.code ? `Play my code: ${run.code.toUpperCase()}` : '',
     'mathemagic.net/dice'].filter(Boolean).join('\n');
 }
