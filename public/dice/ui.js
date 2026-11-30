@@ -25,6 +25,7 @@ const speedFor = auto => SPEED[auto ? ['fast', 'turbo', 'instant'][SPEEDS.indexO
 const nextSpeed = () => { settings.speed = SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % 3]; settings.fast = settings.speed !== 'normal'; saveSettings(); };
 let meta = Object.assign({ runs: 0, best: 0, titles: 0, bestWins: 0, onboarded: false, tips: {}, tipsOff: false, lastTeam: null, hof: {}, pressure: 0, daily: {}, gauntletBest: 0 }, store.get('ddice.meta', {}));
 const saveMeta = () => store.set('ddice.meta', meta);
+if (window.Engine && Engine.setUnlocked) Engine.setUnlocked(Object.keys(meta.ach || {}));
 meta.trophies = meta.trophies || [];
 /* titles won before the Trophy Case existed still get a trophy */
 while (meta.trophies.length < (meta.titles || 0)) meta.trophies.unshift({ legacy: true });
@@ -413,6 +414,10 @@ let confirmNew = false;
 function showHelp() {
   modal(`<h2>HOW TO PLAY</h2><div class="help">
   <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls a d20. The button tells you what he needs: his CON and level against the pitcher's STUFF and level. Make it and the ball is struck hard. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 is a CRIT: double the Power dice.<br>3. <span class="c">DAMAGE</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (3 can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run. 0 or less is a hard-hit out.</p>
+  <p><span class="y">SEASON MAP:</span> before every game, pick one off-day stop: Big Shop, Off Day, Training Camp, Mystery, Trick Dealer or the Bookie. Some games can be played as an ELITE: tougher, but +$5, an extra relic and XP. Every playoff round is a boss with its own rule.</p>
+  <p><span class="y">DICE TRICKS:</span> one-use items. Carry ${E.TRICK_MAX}. Arm one in the decision panel. Some fire right away (Rally Horn, Hidden Ball, Ice Bucket, Game Film).</p>
+  <p><span class="y">MANAGERS:</span> pick one at the start of a run. Each bends one rule. More unlock through achievements, along with new relics and tricks.</p>
+  <p><span class="y">CURSED RELICS</span> are cheap and strong, with a catch. Read the fine print.</p>
   <p><span class="y">SCORES:</span> stats are 5E-style scores. 10 is average, 20 is the max. Every 2 points over 10 is +1 to the roll (12 = +1, 14 = +2).</p>
   <p><span class="y">DICE GROW:</span> Power, Speed and Movement dice go d4, d6, d8, d10, d12, 2d8. Commons start on a d4, Legends on a d10. Coaches in the shop and level-ups make them bigger.</p>
   <p><span class="y">LEVELS:</span> players earn XP for playing, winning, homers and crits. Every level-up is a point: +1 to a score, or (every 3rd level) a bigger die. Proficiency goes +2, +3, +4 at levels 1, 5, 9. Spend points in the clubhouse.</p>
@@ -623,8 +628,24 @@ function screenSeedPreview(info) {
     if (info.code === 'flix' && !meta.flix) { meta.flix = true; saveMeta(); E.unlockFlix(); }
     run = E.startRun({ key: 'custom', team: { lineup: team.lineup, pitchers: team.pitchers }, relic: team.relic }, info.seed, info.team,
       { mode: 'seeded', code: info.code, namePool: team.pool, dmods: team.dmods });
-    collectRoster(); saveRun(); backupRun(); screenClub();
+    collectRoster(); saveRun(); backupRun(); afterStart();
   };
+}
+
+/* ---------- managers ---------- */
+function afterStart() {
+  E.setUnlocked(Object.keys(meta.ach || {}));
+  if (run.mode === 'daily' || run.mode === 'seeded') { run.mgr = null; saveRun(); return screenClub(); }
+  screenManager();
+}
+function screenManager() {
+  const M = E.MANAGERS;
+  mount(`<div class="screen">
+    <div class="top"><h2 class="sp">PICK A MANAGER</h2></div>
+    <p class="dim">Your manager bends one rule for the whole run. More unlock through achievements.</p>
+    ${Object.keys(M).map(k => { const ok = E.mgrOk(k, run), a = M[k].ach && ACH_BY[M[k].ach]; return `<button class="btn ${ok ? '' : 'lockd'}" data-mg="${k}" ${ok ? '' : 'disabled'}>${M[k].name}<small>${ok ? M[k].desc : 'LOCKED: earn ' + (a ? a.name : '?') + (a && a.t !== 'secret' ? ' (' + a.desc.replace(/\.$/, '') + ')' : '')}</small></button>`; }).join('')}
+  </div>`);
+  $$('[data-mg]').forEach(b => b.onclick = () => { snd('buy'); E.setManager(run, b.dataset.mg); saveRun(); screenClub(); });
 }
 
 /* ---------- front office ---------- */
@@ -760,7 +781,7 @@ function screenRelicPick(team, seed, line) {
   $$('[data-r]').forEach(b => b.onclick = () => {
     snd('buy');
     run = E.startRun({ key: 'custom', team, relic: b.dataset.r }, seed, pendingTeam, Object.assign({}, pendingMode, { perks: perks() }));
-    collectRoster(); saveRun(); backupRun(); screenClub();
+    collectRoster(); saveRun(); backupRun(); afterStart();
   });
 }
 
@@ -841,7 +862,7 @@ function screenDraft() {
     const pm = pendingMode, seed = pm.seed != null ? pm.seed : (Math.random() * 2 ** 31) | 0;
     run = E.startRun(draft[+b.dataset.pick], seed, pendingTeam, Object.assign({}, pm, { perks: perks() }));
     if (pm.mode === 'daily') { meta.daily[pm.dateKey] = { done: false }; saveMeta(); }
-    collectRoster(); saveRun(); backupRun(); screenClub();
+    collectRoster(); saveRun(); backupRun(); afterStart();
   });
   const ag = $('#again'); if (pendingMode.seed != null) ag.remove(); else ag.onclick = () => { snd('click'); newDraft(); };
   $('#back').onclick = () => { snd('click'); pendingMode.seed != null ? screenModes() : screenTeams(); };
@@ -859,6 +880,52 @@ function moraleHTML() {
   return `<div class="px" id="moralebox"><div class="row"><h3 class="sp">CLUBHOUSE MOOD</h3><span class="mood ${m.cls}">${m.name}</span><span class="gold">${tm}</span></div>
     <div class="bar mbar" style="margin:6px 0"><i style="width:${tm}%"></i></div>
     <p class="hint">${note} Wins, big hits and strikeouts lift players. Losses, slumps, bunting your sluggers and yanking a pitcher early drag them down. LOCKED IN hitters bank an Inspiration die (d4, FIRED UP: d6). FRUSTRATED and SLUMPING players take -1 or -2.</p></div>`;
+}
+function stopHTML() {
+  const mapBtn = run.map ? `<button class="btn sm" id="mapbtn">SEASON MAP</button>` : '';
+  if (!E.stopPending(run)) return run.map ? `<div class="row" style="justify-content:flex-end">${mapBtn}</div>` : '';
+  const st = run.map[run.stage].stops;
+  return `<div class="px hl" id="stopbox"><div class="row"><h3 class="sp y">OFF DAY: PICK ONE</h3>${mapBtn}</div>
+    <div class="grid2">${st.map(k => `<button class="btn gold" data-stop="${k}">${E.STOPS[k].name}<small>${E.STOPS[k].desc}</small></button>`).join('')}</div></div>`;
+}
+async function takeStopUI(id) {
+  const r = E.takeStop(run, id); if (!r) return;
+  snd('buy'); saveRun();
+  if (r.event) return screenEvent();
+  if (r.dealer) {
+    await new Promise(res => { const m = modal(`<h2>TRICK DEALER</h2><p class="dim">Pick one. You can carry ${E.TRICK_MAX}.</p>${r.dealer.map((k, i) => `<button class="btn" data-dl="${i}">${E.TRICKS[k].name}<small>${E.TRICKS[k].desc}</small></button>`).join('')}<button class="btn warn" id="x">NO THANKS</button>`, mm => {
+      $$('[data-dl]', mm).forEach(b => b.onclick = () => { if (!E.takeDealer(run, +b.dataset.dl)) { snd('bad'); return; } snd('buy'); closeModal(mm); res(); });
+      $('#x', mm).onclick = () => { run.dealer = null; closeModal(mm); res(); };
+    }); });
+  } else if (r.bets) {
+    await new Promise(res => { modal(`<h2>THE BOOKIE</h2><p class="dim">One bet on your next game. You can't go below $0.</p>${r.bets.map((k, i) => `<button class="btn" data-bt="${i}">${E.BETS[k].name}<small>${E.BETS[k].desc}</small></button>`).join('')}<button class="btn warn" id="x">WALK AWAY</button>`, mm => {
+      $$('[data-bt]', mm).forEach(b => b.onclick = () => { E.placeBet(run, +b.dataset.bt); snd('buy'); closeModal(mm); res(); });
+      $('#x', mm).onclick = () => { run.bets = null; closeModal(mm); res(); };
+    }); });
+  } else if (r.text) {
+    await new Promise(res => modal(`<h2>${E.STOPS[id].name}</h2><p style="font-size:20px;line-height:1.4">${r.text}</p><button class="btn go" id="x">BACK TO THE CLUBHOUSE</button>`, mm => { $('#x', mm).onclick = () => { closeModal(mm); res(); }; }));
+  }
+  achRoster(); saveRun(); refreshClub();
+}
+function showMap() {
+  const M = run.map, endless = run.mode === 'gauntlet';
+  const from = endless ? Math.max(0, run.stage - 2) : 0, to = endless ? Math.min(M.length, run.stage + 8) : M.length;
+  const rows = [];
+  for (let st = from; st < to; st++) {
+    const done = st < run.stage, cur = st === run.stage, h = run.history.find(x => x.stage === st);
+    const label = endless ? 'GAUNTLET ' + (st + 1) : E.stageLabel(run, st);
+    const boss = endless ? st % 10 === 9 : st >= 8;
+    const stops = M[st].stops.map(k => `<span class="stopchip ${done || (cur && run.stopTaken === st) ? (run.lastStop === k && cur ? 't' : 'lockd') : ''}">${E.STOPS[k].name}</span>`).join('');
+    rows.push(`<div class="mrow ${cur ? 'cur' : ''} ${done ? 'done' : ''}">${stops ? `<div class="mstops">${stops}</div>` : ''}<div class="row"><span class="sp">${label}${boss ? ' <span class="r">BOSS</span>' : ''}${M[st].elite ? ' <span class="y">ELITE?</span>' : ''}</span>${h ? `<span class="${h.won ? 'g' : 'r'}">${h.won ? 'W' : 'L'} ${h.us}-${h.them}${h.elite ? ' ELITE' : ''}</span>` : cur ? '<span class="y">NEXT</span>' : ''}</div></div>`);
+  }
+  const m = modal(`<h2>SEASON MAP</h2><p class="dim" style="font-size:18px">Before each game: pick one off-day stop. <span class="y">ELITE?</span> games can be played as an Elite: tougher, but +$5, an extra relic and XP.</p><div class="map">${rows.join('')}</div><button class="btn go" id="x">CLOSE</button>`);
+  $('#x', m).onclick = () => { snd('click'); closeModal(m); };
+  const c = m.querySelector('.mrow.cur'); if (c) c.scrollIntoView({ block: 'center' });
+}
+function tricksHTML() {
+  const T = run.tricks || [];
+  return `<div class="sec" id="trickhead"><h2>DICE TRICKS ${T.length}/${E.TRICK_MAX}</h2><span class="dim" style="font-size:18px">ONE USE EACH, DURING A GAME</span></div>
+    <div class="px">${T.length ? T.map(k => `<div style="margin-bottom:6px"><span class="chip t">${E.TRICKS[k].name}</span><span class="dim" style="font-size:18px"> ${E.TRICKS[k].side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}: ${E.TRICKS[k].desc}</span></div>`).join('') : '<span class="dim">None yet. Buy them in the shop or visit the Trick Dealer.</span>'}</div>`;
 }
 function levelHTML() {
   const club = run.lineup.concat(run.pitchers).filter(p => (p.ap || 0) + (p.dp || 0) > 0);
@@ -899,7 +966,7 @@ function screenClub() {
   mount(`<div class="screen">
     <div class="top"><h2 class="sp">${E.TEAMS[run.team].nick.toUpperCase()}</h2>${strikesHTML()}<span class="gold">$${run.gold}</span><button class="btn sm" id="set">MENU</button></div>
     <div class="px hl" id="oppcard">
-      ${modeChips ? `<div>${modeChips}</div>` : ''}
+      ${modeChips || run.mgr || run.wager ? `<div>${modeChips}${run.mgr ? `<span class="chip t">${E.MANAGERS[run.mgr].name}</span>` : ''}${run.wager ? `<span class="chip q">BET: ${E.BETS[run.wager].name}</span>` : ''}</div>` : ''}
       <div class="row"><h3 class="sp">${opp.label}${run.stage < 8 || run.mode === 'gauntlet' ? ' &middot; ' + opp.where : ''}</h3><span class="dim">${run.wins}W ${run.losses}L</span></div>
       <div class="row" style="margin:6px 0"><div class="sp"><div class="y" style="font-size:23px">${opp.name}</div></div><span style="width:22px;height:22px;background:${opp.colors[0]};border:3px solid ${opp.colors[1]};display:block"></span></div>
       <div class="stats" style="font-size:19px;margin-bottom:6px"><span>BATS ${cmp(my.bat, theirBat)}</span><span>ARM ${cmp(my.sp, theirSp)}</span></div>
@@ -907,12 +974,14 @@ function screenClub() {
       <div class="dim" style="font-size:18px">${opp.quirks.map(q => E.QUIRKS[q].desc).join(' ')}</div>
       ${opp.bossId ? bossPanel(opp.bossId, opp.pitchers[0]) : ''}
     </div>
+    ${stopHTML()}
     ${rewards}
     ${tradeDeskHTML(opp)}
     <div class="sec" id="shophead"><h2>SHOP</h2><button class="btn sm" id="reroll">REROLL $${2 + run.rerolls}</button></div>
     <div class="cards">${run.shop.map((r, i) => itemCard(r, i, 'shop', false)).join('')}</div>
     <div class="sec" id="playhead"><h2>PLAYBOOK</h2><span class="dim" style="font-size:18px">BUY NEW SIGNS IN THE SHOP</span></div>
     <div class="px"><span class="chip t">STEAL</span>${Object.keys(E.PLAYS).map(k => { const have = E.hasPlay(run, k); return `<span class="chip ${have ? 't' : 'lockd'}">${have ? '' : 'LOCKED '}${E.PLAYS[k].name}</span>`; }).join('')}</div>
+    ${tricksHTML()}
     <div class="sec" id="relichead"><h2>RELICS ${run.relics.length}/${E.relicSlots(run)}</h2><span class="dim" style="font-size:18px">${E.relicSlots(run) < 5 ? '+1 SLOT EVERY 3 WINS' : 'MAX SLOTS'}</span></div>
     <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px"><span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
     ${moraleHTML()}
@@ -924,7 +993,7 @@ function screenClub() {
     <div class="sec" id="pithead"><h2>PITCHERS</h2><span class="dim" style="font-size:18px">TAP TWO TO SWAP ROLES</span></div>
     <p class="hint">SP starts and goes deepest. RP comes in first when he tires. CL closes it out. A starter sent to the bullpen sulks a little.</p>
     <div style="display:flex;flex-direction:column;gap:5px">${run.pitchers.map((p, i) => playerRow(p, ROLE[i], { cls: psel === i ? 'sel' : '', attr: `data-pp="${i}"` })).join('')}</div>
-    <div class="sticky"><button class="btn go" style="width:100%" id="play">PLAY BALL: ${opp.label}</button></div>
+    <div class="sticky">${E.stopPending(run) ? `<button class="btn warn" style="width:100%" id="gostop">PICK YOUR OFF DAY FIRST</button>` : run.map && run.map[run.stage] && run.map[run.stage].elite ? `<div class="grid2"><button class="btn go" id="play">PLAY BALL<small>${opp.label}</small></button><button class="btn gold" id="elite">ELITE GAME<small>tougher, +$5, extra relic</small></button></div>` : `<button class="btn go" style="width:100%" id="play">PLAY BALL: ${opp.label}</button>`}</div>
   </div>`);
   $('#set').onclick = () => { snd('click'); showSettings(); };
   achRoster();
@@ -937,7 +1006,11 @@ function screenClub() {
     if (sel == null) sel = i; else { if (sel !== i) { if (lineMode === 'order') E.swapOrder(run, sel, i); else E.swapPositions(run, sel, i); saveRun(); } sel = null; }
     const y = $('.screen').scrollTop; screenClub(); $('.screen').scrollTop = y;
   });
-  $('#play').onclick = () => { snd('click'); startGame(); };
+  const pl = $('#play'); if (pl) pl.onclick = () => { snd('click'); run.eliteAt = null; startGame(); };
+  const el = $('#elite'); if (el) el.onclick = () => { snd('click'); run.eliteAt = run.stage; startGame(); };
+  const gs = $('#gostop'); if (gs) gs.onclick = () => { snd('bad'); $('#stopbox').scrollIntoView({ block: 'center' }); };
+  $$('[data-stop]').forEach(b => b.onclick = () => takeStopUI(b.dataset.stop));
+  const mp = $('#mapbtn'); if (mp) mp.onclick = () => { snd('click'); showMap(); };
   $$('[data-lv]').forEach(b => b.onclick = () => { snd('click'); const p = run.lineup.concat(run.pitchers).find(x => x.id === b.dataset.lv); if (p) spendModal(p); });
   const la = $('#lvlauto'); if (la) la.onclick = () => { snd('buy'); run.lineup.concat(run.pitchers).forEach(E.autoSpend); saveRun(); refreshClub(); };
   $('#auto').onclick = () => {
@@ -986,9 +1059,10 @@ function itemCard(it, i, kind, free) {
   const price = free ? '<span class="g">FREE</span>' : `<span class="price">$${it.price}</span>`;
   const afford = free || run.gold >= it.price;
   let body = '';
-  if (it.t === 'relic') { const r = E.RELICS[it.id]; body = `<div class="nm y">${r.name}</div><div class="d">${r.desc}</div>`; }
+  if (it.t === 'relic') { const r = E.RELICS[it.id]; body = `<div class="nm ${r.curse ? 'r' : 'y'}">${r.name}</div><div class="d">${r.desc}</div>`; }
   else if (it.t === 'train') { const t = E.TRAINING[it.id]; body = `<div class="nm c">${t.name}</div><div class="d">${t.desc}</div>`; }
   else if (it.t === 'gold') { body = `<div class="nm y">CASH $${it.amt}</div><div class="d">Pocket the money.</div>`; }
+  else if (it.t === 'trick') { const t = E.TRICKS[it.id]; body = `<div class="nm g">${t.name}</div><div class="kind">DICE TRICK &middot; ${t.side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}</div><div class="d">${t.desc}</div>`; }
   else if (it.t === 'play') { const pl = E.PLAYS[it.id]; body = `<div class="nm g">${pl.name}</div><div class="kind">PLAYBOOK CARD</div><div class="d">${pl.desc}</div>`; }
   else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? (p.pos || '') + ' HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
   const tcls = it.p ? 'tier-' + tierOf(it.p) : '';
@@ -1003,6 +1077,7 @@ async function placeItem(it) {
     E.addRelic(run, it.id, rep); return true;
   }
   if (it.t === 'gold') { run.gold += it.amt; return true; }
+  if (it.t === 'trick') { if (E.addTrick(run, it.id)) return true; snd('bad'); modal(`<h2>POCKETS FULL</h2><p>You can carry ${E.TRICK_MAX} dice tricks. Use one first.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); return false; }
   if (it.t === 'play') { if (!run.plays) return true; if (!run.plays.includes(it.id)) run.plays.push(it.id); return true; }
   if (it.t === 'bat' || it.t === 'pit') {
     const slot = await chooseSlot({ player: it.p }); if (slot == null) return false;
@@ -1131,11 +1206,12 @@ function askDecision(G, pa) {
     let clutch = false;
     const bat = pa.side === 'us';
     const apprs = bat ? E.APPR_BAT : E.APPR_PIT;
-    let infield = false, insp = false;
+    let infield = false, insp = false, trick = null;
+    const myTricks = (G.tricks || []).map((k, i) => ({ k, i })).filter(x => E.TRICKS[x.k].side === (bat ? 'bat' : 'pit'));
     const iDie = bat && !G.insp[pa.batter.id] ? E.inspDie(pa.batter) : 0;
     const render = () => {
       const keys = Object.keys(apprs).filter(k => (k !== 'patient' && k !== 'nibble') || E.hasPlay(G, k));
-      const needs = {}; keys.forEach(k => { needs[k] = E.abNeeds(E.abSpec(G, pa.side, { appr: k, clutch, infield, insp })); });
+      const needs = {}; keys.forEach(k => { needs[k] = E.abNeeds(E.abSpec(G, pa.side, { appr: k, clutch, infield, insp, trick })); });
       const S = E.abSpec(G, pa.side, { appr: 'normal', clutch, infield, insp });
       const nextP = !bat && pa.canPull ? G.t.us.pitchers[G.t.us.pi + 1] : null;
       const tired = !bat && pa.gas <= 0;
@@ -1155,12 +1231,14 @@ function askDecision(G, pa) {
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
         if (nextP) sp.push(`<button class="btn ${tired ? 'warn' : ''}" data-x="pull">BRING IN ${nextP.name.split(' ').slice(-1)[0].slice(0, 8).toUpperCase()}<small>pull ${pa.pitcher.name.split(' ').slice(-1)[0]} &middot; STF ${SC(nextP.stf)} CTL ${SC(nextP.ctl)} ${dn(nextP.md)}</small></button>`);
       }
+      if (myTricks.length) sp.push(...Array.from(new Set(myTricks.map(x => x.k))).map(k => `<button class="btn ${trick === k ? 'on' : ''} trickb" data-tr="${k}">${E.TRICKS[k].name.toUpperCase()}<small>${E.TRICKS[k].act ? 'use now' : trick === k ? 'ARMED' : 'arm for this at-bat'}</small></button>`));
       if (sp.length) h = h.replace('<div class="grid2 appr">', `<div class="specials">${sp.join('')}</div><div class="grid2 appr">`);
       h += '</div>';
       $('#panel').innerHTML = h;
       const cl = $('#cl'); if (cl) cl.onclick = () => { clutch = !clutch; snd('click'); render(); };
       const ib = $('#insp'); if (ib) ib.onclick = () => { insp = !insp; snd('click'); render(); };
-      $$('[data-a]').forEach(b => b.onclick = () => { snd('click'); res(bat ? { type: 'swing', appr: b.dataset.a, clutch, insp, chosen: true } : { type: 'pitch', appr: b.dataset.a, clutch, infield, chosen: true }); });
+      $$('[data-a]').forEach(b => b.onclick = () => { snd('click'); res(bat ? { type: 'swing', appr: b.dataset.a, clutch, insp, trick, chosen: true } : { type: 'pitch', appr: b.dataset.a, clutch, infield, trick, chosen: true }); });
+      $$('[data-tr]').forEach(b => b.onclick = () => { const k = b.dataset.tr; snd('click'); if (E.TRICKS[k].act) { res({ type: 'trick', id: k, chosen: true }); return; } trick = trick === k ? null : k; render(); });
       $$('[data-x]').forEach(b => b.onclick = () => {
         const x = b.dataset.x; snd('click');
         if (x === 'inf') { infield = !infield; render(); return; }
@@ -1187,6 +1265,7 @@ function askDecision(G, pa) {
 
 /* ---------- dice readouts ---------- */
 function needBlock(n, bat, isNormal, base) {
+  if (n.fixed) return `<span class="ob need"><span class="or"><span>d20 LOCKED AT</span><b>${n.fixed}</b></span><span class="or"><span>RESULT</span><b>${n.hit <= 20 ? 'CONTACT' : n.k ? 'STRIKEOUT' : 'WEAK'}</b></span><span class="or"><span>${dn(n.pdie)}${n.dmg ? sgn(n.dmg) : ''} vs ${dn(n.mdie)}</span><b>HR ${n.hrAt}+</b></span></span>`;
   const ch = (v, bv, lowerIsGood) => (isNormal || v === bv ? '' : `<em class="${(v < bv) === lowerIsGood ? 'up' : 'dn'}">${v < bv ? '&darr;' : '&uarr;'}</em>`);
   const tag = n.adv ? ' <span class="g">ADV</span>' : n.dis ? ' <span class="r">DIS</span>' : '';
   const ins = n.insp ? ` <span class="g">+d${n.insp}</span>` : '';
@@ -1194,6 +1273,7 @@ function needBlock(n, bat, isNormal, base) {
     <span class="or"><span>${bat ? 'HIT ON' : 'THEY HIT ON'}${tag}${ins}</span><b>${n.hit}+${ch(n.hit, base.hit, bat)}</b></span>
     <span class="or"><span>STRIKEOUT ON</span><b>${n.k === 1 ? '1' : '&le;' + n.k}${ch(n.k, base.k, bat)}</b></span>
     <span class="or"><span>${dn(n.pdie)}${n.pAdv ? ' ADV' : ''}${n.dmg ? sgn(n.dmg) : ''} vs ${dn(n.mdie)}</span><b>HR ${n.hrAt}+</b></span>
+    ${n.critAt < 20 ? `<span class="or"><span>CRIT ON</span><b>${n.critAt}+</b></span>` : ''}
     ${n.ctl !== base.ctl ? `<span class="or"><span>PITCHER NEEDS</span><b>${n.ctl}+${ch(n.ctl, base.ctl, !bat)}</b></span>` : ''}
   </span>`;
 }
@@ -1206,6 +1286,7 @@ const d20s = r => (r.rolls.length > 1 ? r.rolls.map(x => `<i class="${x === r.n 
 const OUTNAME = { K: 'STRIKEOUT', WO: 'WEAK CONTACT: OUT', HO: 'HARD-HIT OUT', '1B': 'SINGLE', '2B': 'DOUBLE', '3B': 'TRIPLE', HR: 'HOME RUN', BB: 'WALK' };
 function rollHTML(ev) {
   const R = ev.roll; if (!R) return '';
+  if (R.kind === 'pickoff') return `<div class="rl"><b>PICKOFF</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>, needed ${R.need}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'GOT HIM' : 'SAFE'}</span></div>`;
   if (R.kind === 'steal') return `<div class="rl"><b>STEAL</b> d20 <span class="dd"><i class="kept">${R.d}</i></span> + ${R.die} <span class="dd"><i class="kept">${R.e}</i></span> = <b>${R.d + R.e}</b>, needed ${R.dc - R.mod}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'SAFE' : 'OUT'}</span></div>`;
   if (R.kind === 'bunt') return `<div class="rl"><b>BUNT</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>, needed ${Math.max(2, R.dc - R.mod)}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'DOWN' : 'MISSED'}</span>${R.ok ? ` <span class="dim">legs ${R.die}</span> <span class="dd"><i>${R.e}</i></span>` : ''}</div>`;
   const L = [];
@@ -1248,6 +1329,7 @@ async function animate(G, ev, auto) {
   const sp = speedFor(auto), fast = sp.anim < 0.5;
   let label = null, good = true, sound = 'out';
   if (ev.type === 'signs') { label = 'NEW SIGNS'; good = true; sound = 'steal'; }
+  else if (ev.type === 'trick') { label = 'TRICK!'; good = !ev.roll || ev.roll.ok; sound = 'steal'; }
   else if (ev.type === 'steal') { label = ev.res === 'safe' ? 'SAFE!' : 'OUT!'; good = ev.res === 'safe'; sound = ev.res === 'safe' ? 'steal' : 'bad'; }
   else if (ev.type === 'pa' || ev.type === 'bunt') {
     const b = BANNER[ev.code]; if (b) { label = b[0]; sound = b[1]; }
@@ -1324,11 +1406,14 @@ async function gameOver(G) {
   } else backupRun();
   achGame(G, won);
   saveRun();
+  if (info.bet && info.bet.won) unlock('high_roller');
   if (!won && !run.done) await tips([['loss', 'That\'s a <span class="r">strike</span>. Three losses and you\'re fired. Spend your gold, shore up the weak spots.', '.strikes']]);
   const m = modal(`<div class="center"><div class="big">${won ? (G.walkoff ? 'WALK-OFF!' : 'VICTORY') : 'DEFEAT'}</div></div>
     <div class="center gold" style="font-size:14px">${G.score.us} - ${G.score.opp}</div>
     <p class="center dim">${won ? 'W' : 'L'} vs ${G.oppName}. +$${info.gold} gold${run.relics.includes('piggy') && won ? ' (piggy bank!)' : ''}.</p>
     ${!won && !run.done ? `<p class="center r">STRIKE ${run.losses} of ${E.maxLosses(run)}</p>` : ''}
+    ${info.elite && won ? `<p class="center y" style="font-size:19px">ELITE WIN: +$5, +1 XP for everyone, an extra relic to pick.</p>` : ''}
+    ${info.bet ? `<p class="center ${info.bet.won ? 'g' : 'r'}" style="font-size:19px">BET ${info.bet.name}: ${info.bet.won ? 'WON +$' + info.bet.amt : 'LOST -$' + (-info.bet.amt)}</p>` : ''}
     ${info.ups && info.ups.length && !run.done ? `<p class="center y" style="font-size:19px">LEVEL UP: ${info.ups.map(x => x.name + ' (LV ' + x.lvl + ')').join(', ')}</p>` : ''}
     <button class="btn go" id="x">${run.done ? 'SEE RESULTS' : 'TO THE CLUBHOUSE'}</button>`, m => { $('#x', m).onclick = () => { snd('click'); closeModal(m); run.done ? screenEnd() : screenClub(); }; });
 }
@@ -1368,6 +1453,10 @@ const ACH = [
   { id: 'gauntlet10', t: 'hard',   name: 'Gauntlet Runner',  desc: 'Win 10 games in one Gauntlet.' },
   { id: 'dynasty',    t: 'hard',   name: 'Dynasty',          desc: 'Win 5 titles.' },
   { id: 'codebreak',  t: 'hard',   name: 'Code Breaker',     desc: 'Win titles with 3 different codes.' },
+  { id: 'elite',      t: 'easy',   name: 'Big Game',         desc: 'Win an Elite game.' },
+  { id: 'high_roller', t: 'easy',  name: 'High Roller',      desc: 'Win a bet from the Bookie.' },
+  { id: 'trickster',  t: 'hard',   name: 'Trickster',        desc: 'Use 10 dice tricks in one run.' },
+  { id: 'slayer',     t: 'hard',   name: 'Boss Slayer',      desc: 'Beat all four playoff bosses in one run.' },
   // secret
   { id: 'crit_fail',  t: 'secret', name: 'Critical Fail',    desc: 'Strike out on a natural 1.' },
   { id: 'crit_hr',    t: 'secret', name: 'Critical Hit',     desc: 'Turn a natural 20 into a home run.' },
@@ -1381,21 +1470,46 @@ const ACH = [
   { id: 'underdog',   t: 'secret', name: 'Underdog',         desc: 'Beat a team whose hitters are rated 10+ higher than yours.' },
 ];
 const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
+function unlocksOf(id) {
+  const out = [];
+  Object.values(E.MANAGERS).forEach(m => { if (m.ach === id) out.push('Manager ' + m.name); });
+  Object.values(E.RELICS).forEach(r => { if (r.ach === id) out.push('Relic ' + r.name); });
+  Object.values(E.TRICKS).forEach(t => { if (t.ach === id) out.push('Trick ' + t.name); });
+  return out;
+}
 const hasAch = id => !!(meta.ach && meta.ach[id]);
 let achQ = Promise.resolve();
 function unlock(id) {
   if (!ACH_BY[id] || hasAch(id)) return;
-  meta.ach = meta.ach || {}; meta.ach[id] = Date.now(); saveMeta();
+  meta.ach = meta.ach || {}; meta.ach[id] = Date.now(); saveMeta(); E.setUnlocked(Object.keys(meta.ach));
   const a = ACH_BY[id];
   achQ = achQ.then(() => new Promise(res => {
     const t = document.createElement('div'); t.className = 'achtoast ' + a.t;
-    t.innerHTML = `<div class="ak">${a.t === 'secret' ? 'SECRET ACHIEVEMENT' : 'ACHIEVEMENT'}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div>`;
+    const un = unlocksOf(a.id);
+    t.innerHTML = `<div class="ak">${a.t === 'secret' ? 'SECRET ACHIEVEMENT' : 'ACHIEVEMENT'}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div>${un.length ? `<div class="au">UNLOCKED: ${un.join(', ')}</div>` : ''}`;
     document.body.appendChild(t); snd('steal');
     setTimeout(() => { t.classList.add('out'); setTimeout(() => { t.remove(); res(); }, 350); }, 2600);
   }));
 }
 /* every at-bat, steal and bunt */
+function recEvent(G, ev) {
+  if (!run || !ev) return;
+  const R = run.rec || (run.rec = { ps: {}, crits: 0, best: null, ks: 0 });
+  if (ev.type === 'trick') run.tricksUsed = (run.tricksUsed || 0) + 1;
+  if (ev.type === 'pa' && ev.trick) run.tricksUsed = (run.tricksUsed || 0) + 1;
+  if ((run.tricksUsed || 0) >= 10) unlock('trickster');
+  if (ev.type !== 'pa') return;
+  if (ev.side === 'us' && ev.batter) {
+    const p = R.ps[ev.batter.id] || (R.ps[ev.batter.id] = { name: ev.batter.name, h: 0, hr: 0, rbi: 0, crit: 0 });
+    if (['1B', '2B', '3B', 'HR'].includes(ev.code)) p.h++;
+    if (ev.code === 'HR') p.hr++;
+    p.rbi += ev.runs || 0;
+    if (ev.roll && ev.roll.crit) { p.crit++; R.crits++; }
+    if (ev.roll && ev.roll.dmg != null && ['1B', '2B', '3B', 'HR'].includes(ev.code) && (!R.best || ev.roll.dmg > R.best.dmg)) R.best = { dmg: ev.roll.dmg, name: ev.batter.name, code: ev.code, opp: G.oppName };
+  } else if (ev.side === 'opp' && ev.code === 'K') R.ks++;
+}
 function achEvent(G, ev) {
+  recEvent(G, ev);
   if (!ev || ev.side !== 'us' && ev.type !== 'pa') return;
   const A = G.ach || (G.ach = { hits: {}, hr: 0, steals: 0, down: 0 });
   A.down = Math.max(A.down, G.score.opp - G.score.us);
@@ -1435,6 +1549,9 @@ function achRoster() {
 /* after every game */
 function achGame(G, won) {
   const A = G.ach || { down: 0 };
+  const lastH = run.history[run.history.length - 1];
+  if (won && G.elite) unlock('elite');
+  if (lastH && won && G.bossId) { run.bossWins = Array.from(new Set((run.bossWins || []).concat(G.bossId))); if (['shift', 'heat', 'charms', 'signs'].every(b => run.bossWins.includes(b))) unlock('slayer'); }
   if (won) {
     unlock('first_win');
     if (G.score.opp === 0) unlock('shutout');
@@ -1459,7 +1576,7 @@ function achGame(G, won) {
 function screenAch() {
   const got = ACH.filter(a => hasAch(a.id)).length;
   const sec = (t, title) => `<div class="sec"><h2>${title}</h2><span class="dim" style="font-size:18px">${ACH.filter(a => a.t === t && hasAch(a.id)).length}/${ACH.filter(a => a.t === t).length}</span></div>
-    <div class="achs">${ACH.filter(a => a.t === t).map(a => { const h = hasAch(a.id), hide = t === 'secret' && !h; return `<div class="ach ${h ? 'got' : ''} ${t}"><div class="an">${hide ? '???' : a.name}</div><div class="ad">${hide ? 'Secret. Keep playing.' : a.desc}</div>${h ? `<div class="aw">${new Date(meta.ach[a.id]).toLocaleDateString()}</div>` : ''}</div>`; }).join('')}</div>`;
+    <div class="achs">${ACH.filter(a => a.t === t).map(a => { const h = hasAch(a.id), hide = t === 'secret' && !h, un = unlocksOf(a.id); return `<div class="ach ${h ? 'got' : ''} ${t}"><div class="an">${hide ? '???' : a.name}</div><div class="ad">${hide ? 'Secret. Keep playing.' : a.desc}</div>${un.length ? `<div class="au">${hide ? 'Unlocks something' : 'Unlocks ' + un.join(', ')}</div>` : ''}${h ? `<div class="aw">${new Date(meta.ach[a.id]).toLocaleDateString()}</div>` : ''}</div>`; }).join('')}</div>`;
   mount(`<div class="screen">
     <div class="top"><h2 class="sp">ACHIEVEMENTS</h2><button class="btn sm" id="back">BACK</button></div>
     <div class="px"><div class="row"><span class="sp y" style="font-size:22px">${got} of ${ACH.length} unlocked</span></div><div class="bar mbar" style="margin-top:6px"><i style="width:${Math.round(100 * got / ACH.length)}%"></i></div></div>
@@ -1520,11 +1637,44 @@ function screenEnd() {
       RELICS <span class="y">${run.relics.map(id => E.RELICS[id].name).join(', ')}</span><br>
       BEST PLAYER <span class="y">${(() => { const b = run.lineup.concat(run.pitchers).reduce((a, p) => (E.ovr(p) > E.ovr(a) ? p : a)); return b.name + ' (' + E.TIERS[tierOf(b)].name + ')'; })()}</span>
     </div>
+    ${recapHTML()}
+    <button class="btn gold" id="share">SHARE THIS RUN</button>
     <button class="btn go" id="again">NEW RUN</button><button class="btn" id="home">TITLE SCREEN</button>
   </div>`);
   store.del('ddice.run');
   $('#again').onclick = () => { snd('click'); screenModes(); };
   $('#home').onclick = () => { snd('click'); screenTitle(); };
+  $('#share').onclick = async () => {
+    snd('click'); const text = recapText();
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(text); $('#share').textContent = 'COPIED!'; } catch (e) { modal(`<h2>SHARE</h2><textarea style="width:100%;height:160px">${text}</textarea><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); }
+  };
+}
+function mvpOf() {
+  const ps = Object.values((run.rec && run.rec.ps) || {});
+  return ps.length ? ps.reduce((a, p) => (p.h + 2 * p.hr + p.rbi + p.crit > a.h + 2 * a.hr + a.rbi + a.crit ? p : a)) : null;
+}
+function recapHTML() {
+  const R = run.rec || {}, mvp = mvpOf();
+  return `<div class="px recap" style="width:100%;text-align:left;font-size:21px;line-height:1.6">
+    <h3 class="y">RUN RECAP</h3>
+    ${run.mgr ? `MANAGER <span class="y">${E.MANAGERS[run.mgr].name}</span><br>` : ''}
+    ${mvp ? `MVP <span class="y">${mvp.name}</span> <span class="dim">${mvp.h} H, ${mvp.hr} HR, ${mvp.rbi} RBI${mvp.crit ? ', ' + mvp.crit + ' crits' : ''}</span><br>` : ''}
+    ${R.best ? `BIGGEST HIT <span class="y">${R.best.name}</span> <span class="dim">${R.best.dmg} damage (${({ '1B': 'single', '2B': 'double', '3B': 'triple', HR: 'home run' })[R.best.code]}) vs ${R.best.opp}</span><br>` : ''}
+    NATURAL 20s <span class="y">${R.crits || 0}</span> &middot; STRIKEOUTS <span class="y">${R.ks || 0}</span><br>
+    ${run.tricksUsed ? `TRICKS USED <span class="y">${run.tricksUsed}</span><br>` : ''}
+    ${run.code ? `REPLAY CODE <span class="y">${run.code.toUpperCase()}</span>` : ''}
+  </div>`;
+}
+function recapText() {
+  const R = run.rec || {}, mvp = mvpOf(), t = E.teamName(run.team);
+  return [`DIAMOND DICE: ${t} went ${run.wins}-${run.losses}${run.champion ? ' and WON THE WORLD SERIES' : ''}.`,
+    run.mgr ? 'Manager: ' + E.MANAGERS[run.mgr].name : '',
+    mvp ? `MVP: ${mvp.name} (${mvp.h} H, ${mvp.hr} HR)` : '',
+    R.best ? `Biggest hit: ${R.best.name}, ${R.best.dmg} damage` : '',
+    `Natural 20s: ${R.crits || 0}`,
+    run.code ? `Play my code: ${run.code.toUpperCase()}` : '',
+    'mathemagic.net/dice'].filter(Boolean).join('\n');
 }
 
 /* ---------- boot ---------- */
