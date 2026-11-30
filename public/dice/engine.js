@@ -315,36 +315,46 @@ function fansFor(run) {
   return 10 * run.wins + 3 * Math.min(run.stage, 12) + (run.champion ? 60 : 0) + 5;
 }
 /* World Series boss. Its gimmick punishes predictable managing. */
+/* Every team has a BOSS SKILL. It's small in the regular season, bigger in rivalry and
+   Elite games, and grows every playoff round. Level 1 to 6. */
+const signsCap = L => Math.min(4, 1 + Math.floor(L / 2));
+const half = L => Math.ceil(L / 2);
 const BOSSES = {
-  signs: {
-    name: 'THE SIGN STEALERS',
-    tag: 'They read every call you make.',
-    rules: [
-      'Every time you call a play, they read it. Each READ on a batting call: -1 to your swing. At 3 READS you swing with disadvantage.',
-      'Each READ on a pitching call: +1 to their swing. At 3 READS they swing with advantage.',
-      'Call something different and every other play cools off by one READ. Max 4 READS per call.',
-      'CLUTCH can\'t be read. Once per game, CHANGE SIGNS wipes every READ.',
-      'Their ace is a Legendary arm. You call every pitch and every at-bat in this one.',
-    ],
-  },
+  signs:    { name: 'THE SIGN STEALERS', tag: 'They read every call you make.',
+    rules: L => [`They read your calls. Each READ: -1 to your swing, or +1 to theirs. Up to ${signsCap(L)} READS per call${signsCap(L) >= 3 ? '; at 3, disadvantage' : ''}.`, 'Call something different and the others cool off. CLUTCH can\'t be read. CHANGE SIGNS wipes every READ, once a game.'] },
+  shift:    { name: 'THE SHIFT', tag: 'They shift on every hitter.',
+    rules: L => ['Weak contact against them is a ground ball. Double plays everywhere.', L >= 3 ? `Every ball you hit loses ${L >= 6 ? 2 : 1} damage.` : null, 'They leave the bunt open: your bunts get +5.'] },
+  heat:     { name: 'THE FLAMETHROWERS', tag: 'They throw nothing but gas.',
+    rules: L => [`You strike out on a miss by ${WHIFF - (L >= 3 ? 2 : 1)}+, not ${WHIFF}+.`, L >= 2 ? `Every strikeout they get: their pitcher +1 Stuff, up to +${Math.floor(L / 2)}.` : null] },
+  charms:   { name: 'THE LUCKY CHARMS', tag: 'They never seem to make an out.',
+    rules: L => ['Their hitters crit on a natural 19 or 20.', L >= 3 ? 'Once an inning, they re-roll an at-bat that ends in an out.' : null] },
+  aces:     { name: 'THE ACES', tag: 'Their whole staff is nasty.',
+    rules: L => [`Their pitchers: +${half(L)} Stuff.`] },
+  mashers:  { name: 'THE MASHERS', tag: 'They hit everything hard.',
+    rules: L => [L <= 2 ? 'Their hits do +1 damage.' : `Their Power dice: +${L >= 6 ? 2 : 1} size${L >= 6 ? 's' : ''}.`] },
+  grinders: { name: 'THE GRINDERS', tag: 'They foul off everything.',
+    rules: L => [`Your pitchers need ${half(L)} more on Control against them. Walks pile up.`] },
+  comeback: { name: 'THE COMEBACK KIDS', tag: 'They are never out of it.',
+    rules: L => [`When they're behind: +${half(L)} to their swing.`] },
 };
-/* more playoff bosses: each one bends a rule */
-Object.assign(BOSSES, {
-  shift: {
-    name: 'THE SHIFT', tag: 'They shift on every hitter.',
-    rules: ['A fielder is always waiting: every ball you hit loses 1 damage.', 'Weak contact against them is a ground ball. Double plays everywhere.', 'They leave the bunt wide open: your bunts get +5.', 'Their ace is a Legendary arm.'],
-  },
-  heat: {
-    name: 'THE FLAMETHROWERS', tag: 'They throw nothing but gas.',
-    rules: ['You strike out on a miss by 6+, not 8+.', 'Every strikeout they get gives their pitcher +1 Stuff, up to +3.', 'Their ace is a Legendary arm.'],
-  },
-  charms: {
-    name: 'THE LUCKY CHARMS', tag: 'They never seem to make an out.',
-    rules: ['Once an inning, they re-roll an at-bat that ends in an out.', 'Their hitters crit on a natural 19 or 20.', 'Their ace is a Legendary arm.'],
-  },
-});
-const PLAYOFF_BOSS = { 8: 'shift', 9: 'heat', 10: 'charms', 11: 'signs' };
-const GAUNTLET_BOSS = ['signs', 'shift', 'heat', 'charms'];
+const TEAM_BOSS = {
+  HOU: 'signs', BOS: 'signs', NYY: 'signs', LAD: 'signs',
+  TB: 'shift', ATH: 'shift', MIL: 'shift', CLE: 'shift',
+  NYM: 'heat', SEA: 'heat', CIN: 'heat', DET: 'heat',
+  CHC: 'charms', SF: 'charms', KC: 'charms', PIT: 'charms',
+  ATL: 'aces', PHI: 'aces', ARI: 'aces', MIN: 'aces',
+  TOR: 'mashers', COL: 'mashers', TEX: 'mashers', BAL: 'mashers',
+  STL: 'grinders', SD: 'grinders', CWS: 'grinders',
+  MIA: 'comeback', LAA: 'comeback', WSH: 'comeback',
+};
+const LEVEL_NAME = ['', 'REGULAR SEASON', 'RIVALRY', 'WILD CARD', 'DIVISION SERIES', 'LEAGUE CHAMPIONSHIP', 'WORLD SERIES'];
+function bossRules(id, L) { const B = BOSSES[id]; return B ? B.rules(L).filter(Boolean).concat(L >= 3 ? ['Their ace is a Legendary arm.'] : []) : []; }
+function bossLevel(run, st, key, elite) {
+  const me = TEAMS[run.team], T = TEAMS[key], rival = !!(me && T && me.lg === T.lg && me.div === T.div);
+  if (isEndless(run)) return Math.min(6, 1 + Math.floor(st / 8) + (st % 5 === 4 ? 2 : 0) + (rival || elite ? 1 : 0));
+  if (st >= 8) return st - 5;
+  return rival || elite ? 2 : 1;
+}
 
 /* dice tricks: one-use items. Carry up to 3. */
 const TRICKS = {
@@ -433,7 +443,7 @@ const BETS = {
 function placeBet(run, i) { const id = run.bets && run.bets[i]; run.bets = null; if (!id) return false; run.wager = id; return true; }
 
 const READ_CAP = 4;
-const readsOf = (G, kind, ap) => Math.min(READ_CAP, (G.reads && G.reads[kind] && G.reads[kind][ap]) || 0);
+const readsOf = (G, kind, ap) => Math.min(G.bossId === 'signs' ? signsCap(G.bossLv || 6) : READ_CAP, (G.reads && G.reads[kind] && G.reads[kind][ap]) || 0);
 const MODES = {
   season:   { name: 'SEASON',   desc: '12 games: 8 in your league, then 4 playoff rounds. Climb the Pressure ladder.' },
   daily:    { name: 'DAILY GAME', desc: 'Same city, rosters and twists for everyone today. One shot.' },
@@ -834,7 +844,7 @@ function oppFor(run) {
   const h = { rs: hashSeed(run.seed, 100 + st) };
   const boss = endless ? (st % 5 === 4) : st >= 8;
   let S = endless ? 44 + st * 2.0 + (boss ? 3 : 0) : 44 + st * 2.1 + (boss ? 1 : 0) + (st === 11 ? 2 + cfg.wsBoost : 0);
-  S += cfg.oppBoost - 2; // tiers add ~3 on average; +1 for the off-day stops
+  S += cfg.oppBoost - 3; // tiers add ~3 on average; boss skills carry the rest
   let key = run.schedule[st];
   if (!key) { const keys = Object.keys(TEAMS).filter(k => k !== run.team); key = keys[Math.abs(hashSeed(run.seed, 777 + st)) % keys.length]; }
   const T = TEAMS[key];
@@ -843,11 +853,12 @@ function oppFor(run) {
   const lift = endless ? Math.min(1, st / 30) : st / 24;
   TAKEN = new Set();
   if (run.mode === 'trade' && PDB.FR[key]) { const F = PDB.FR[key]; POOL = F.bat.concat(F.pit).map(x => x.name); POOL_TIER = true; }
-  const bossId = !endless ? (PLAYOFF_BOSS[st] || null) : (st % 10 === 9 ? GAUNTLET_BOSS[Math.floor(st / 10) % GAUNTLET_BOSS.length] : null);
-  const elite = run.eliteAt === st && !bossId;
+  const bossId = TEAM_BOSS[key] || 'aces';
+  const elite = run.eliteAt === st && !boss;
+  const bossLv = bossLevel(run, st, key, elite), bigBoss = bossLv >= 3;
   if (elite) { S += 5; nq = Math.min(5, nq + 1); }
   const lineup = POS.map((_, i) => setPos(genBatter(h, S, null, 0, rollTier(h, lift)), POS[i]));
-  const pitchers = [genPitcher(h, S + (bossId ? -14 : 3), 'sp', 0, bossId ? 'L' : rollTier(h, lift)), genPitcher(h, S, 'rp', 0, rollTier(h, lift)), genPitcher(h, S - 2, 'rp', 0, rollTier(h, lift))];
+  const pitchers = [genPitcher(h, S + (bigBoss ? -14 : 3), 'sp', 0, bigBoss ? 'L' : rollTier(h, lift)), genPitcher(h, S, 'rp', 0, rollTier(h, lift)), genPitcher(h, S - 2, 'rp', 0, rollTier(h, lift))];
   TAKEN = null; POOL = null; POOL_TIER = null;
   const quirks = sample(h, Object.keys(QUIRKS), nq);
   const oLvl = 1 + Math.floor(endless ? st * 0.25 : st * 0.3);
@@ -857,7 +868,7 @@ function oppFor(run) {
   const T2 = TEAMS[run.team];
   const label = (endless ? 'GAUNTLET ' + (st + 1) + (boss ? ' BOSS' : '') : stageLabel(run, st)) + (elite ? ' ELITE' : '');
   const where = endless ? (T.lg + ' ' + T.div.toUpperCase()) : st < 8 ? (T.div === T2.div && T.lg === T2.lg ? T.lg + ' ' + T.div.toUpperCase() : LEAGUES[T.lg].toUpperCase()) : stageLabel(run, st);
-  return { stage: st, key, label, where, name: teamName(key), city: T.city, nick: T.nick, abbr: key, colors: T.colors, S, quirks, lineup, pitchers, boss, bossId, elite };
+  return { stage: st, key, label, where, name: teamName(key), city: T.city, nick: T.nick, abbr: key, colors: T.colors, S, quirks, lineup, pitchers, boss, bossId, bossLv, rival: bossLv === 2 && !elite && st < 8, elite };
 }
 
 /* ---------- events between games ---------- */
@@ -1165,7 +1176,7 @@ function newGame(run) {
     stage: run.stage, oppName: opp.name, oppNick: opp.nick, oppAbbr: opp.abbr, oppColors: opp.colors, oppLabel: opp.label, boss: opp.boss,
     usAbbr: run.team, usColors: TEAMS[run.team].colors,
     plays: run.plays ? run.plays.slice() : null, rpStf: cfgOf(run).rpStf || 0,
-    bossId: opp.bossId || null, reads: { bat: {}, pit: {} }, signsUsed: false, bossIntro: false,
+    bossId: opp.bossId || null, bossLv: opp.bossLv || 1, rival: !!opp.rival, reads: { bat: {}, pit: {} }, signsUsed: false, bossIntro: false,
     elite: !!opp.elite, mgr: run.mgr || null, tricks: (run.tricks || []).slice(), hot: { us: 0, opp: 0 }, wager: run.wager || null,
     inn: cfgOf(run).startInn || START_INN, half: 'top', outs: 0, bases: [null, null, null], score: { us: 0, opp: 0 },
     line: { us: Array((cfgOf(run).startInn || START_INN) - 1).fill(0), opp: Array((cfgOf(run).startInn || START_INN) - 1).fill(0) },
@@ -1233,7 +1244,7 @@ function ctxFor(G, side, o) {
   const bt = G.t[side], ft = G.t[oth];
   const b = bt.lineup[bt.idx % 9], p = ft.pitchers[ft.pi];
   const risp = !!(G.bases[1] || G.bases[2]);
-  const big = !!(G.elite || G.bossId), hot = (G.hot && G.hot[side]) || 0;
+  const big = !!(G.elite || (G.bossLv || 0) >= 3), hot = (G.hot && G.hot[side]) || 0;
   const bx = { inn: G.inn, risp, batter: b, pitcher: p, trail: G.score[side] < G.score[oth], outs: G.outs, hot, big };
   const fx = { inn: G.inn, risp, batter: b, pitcher: p, trail: G.score[oth] < G.score[side], outs: G.outs, hot: 0, big };
   return { oth, bt, ft, b, p, risp, bm: teamMods(G, side, 'bat', bx), fm: teamMods(G, oth, 'pit', fx) };
@@ -1260,9 +1271,14 @@ function abSpec(G, side, o) {
   if (fm.ctlAdv) S.cA++;
   if (S.even) S.notes.push('+' + S.even + ' on evens');
   // bosses
-  if (G.bossId === 'shift' && side === 'us') { S.dmg -= 1; S.sinker = true; }
-  if (G.bossId === 'heat' && side === 'us') { S.whiff -= 2; S.ac += Math.min(3, G.bossK || 0); }
-  if (G.bossId === 'charms' && side === 'opp') S.critAt = Math.min(S.critAt, 19);
+  const L = G.bossLv || 1, BS = G.bossId;
+  if (BS === 'shift' && side === 'us') { S.sinker = true; if (L >= 3) S.dmg -= L >= 6 ? 2 : 1; }
+  if (BS === 'heat' && side === 'us') { S.whiff -= L >= 3 ? 2 : 1; S.ac += Math.min(Math.floor(L / 2), G.bossK || 0); }
+  if (BS === 'charms' && side === 'opp') S.critAt = Math.min(S.critAt, 19);
+  if (BS === 'aces' && side === 'us') S.ac += half(L);
+  if (BS === 'mashers' && side === 'opp') { if (L <= 2) S.dmg += 1; else S.pdie += L >= 6 ? 2 : 1; }
+  if (BS === 'grinders' && side === 'opp') S.dc += half(L);
+  if (BS === 'comeback' && side === 'opp' && G.score.opp < G.score.us) S.swing += half(L);
   // tricks and lingering effects
   if (side === 'us' && G.film) S.ac -= 2;
   if (side === 'us' && G.horn === G.inn + G.half) S.swing += 2;
@@ -1523,7 +1539,7 @@ function nextPA(G, settingsMode) {
     pa.canSteal = stealTarget(G) >= 0 && hasPlay(G, 'steal');
     pa.canBunt = (G.bases[0] || G.bases[1]) && !G.bases[2] && G.outs < 2 && hasPlay(G, 'bunt');
     pa.canClutch = G.clutch > 0;
-    if (G.bossId && settingsMode !== 'auto') pa.decision = true;
+    if ((G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
     pa.canSigns = G.bossId === 'signs' && !G.signsUsed && Object.values(G.reads.bat).concat(Object.values(G.reads.pit)).some(v => v > 0);
   } else {
     const runners = !!(G.bases[0] || G.bases[1] || G.bases[2]);
@@ -1534,7 +1550,7 @@ function nextPA(G, settingsMode) {
     pa.canInfield = !!G.bases[2] && G.outs < 2 && hasPlay(G, 'infield');
     pa.canClutch = G.clutch > 0;
     if (settingsMode === 'auto' && tired && pa.canPull && pa.gas < -2) pa.autoPull = true;
-    if (G.bossId && settingsMode !== 'auto') pa.decision = true;
+    if ((G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
     pa.canSigns = G.bossId === 'signs' && !G.signsUsed && Object.values(G.reads.bat).concat(Object.values(G.reads.pit)).some(v => v > 0);
   }
   return pa;
@@ -1743,8 +1759,8 @@ function resolve(G, pa, act) {
   }
   let penny = false, charm = false;
   if (side === 'us' && o.trick === 'penny' && isOut(code)) { penny = true; R = rollAB(G, S); code = codeOf(G, R, S); }
-  if (side === 'opp' && G.bossId === 'charms' && isOut(code) && G.charmHalf !== G.inn + G.half) { G.charmHalf = G.inn + G.half; charm = true; R = rollAB(G, S); code = codeOf(G, R, S); }
-  if (side === 'us' && G.bossId === 'heat' && code === 'K') G.bossK = (G.bossK || 0) + 1;
+  if (side === 'opp' && G.bossId === 'charms' && (G.bossLv || 1) >= 3 && isOut(code) && G.charmHalf !== G.inn + G.half) { G.charmHalf = G.inn + G.half; charm = true; R = rollAB(G, S); code = codeOf(G, R, S); }
+  if (side === 'us' && G.bossId === 'heat' && (G.bossLv || 1) >= 2 && code === 'K') G.bossK = (G.bossK || 0) + 1;
   if (['1B', '2B', '3B', 'HR'].includes(code)) { G.hot = G.hot || { us: 0, opp: 0 }; G.hot[side] = (G.hot[side] || 0) + 1; }
   const c = ctxFor(G, side, o);
   const aoo = side === 'us'
@@ -1779,7 +1795,7 @@ function resolve(G, pa, act) {
   if (G.bossId === 'signs' && act.chosen && !o.clutch) {
     const kind = side === 'us' ? 'bat' : 'pit', R = G.reads[kind];
     Object.keys(side === 'us' ? APPR_BAT : APPR_PIT).forEach(a => { if (a !== o.appr && R[a]) R[a] = Math.max(0, R[a] - 1); });
-    R[o.appr] = Math.min(READ_CAP, (R[o.appr] || 0) + 1);
+    R[o.appr] = Math.min(signsCap(G.bossLv || 6), (R[o.appr] || 0) + 1);
     read = R[o.appr];
     const nm = (side === 'us' ? APPR_BAT : APPR_PIT)[o.appr].name;
     if (read >= 2) text += ' They\'re reading ' + nm + ' (' + read + ').';
@@ -1808,7 +1824,7 @@ function finishGame(run, G) {
   const used = new Set(Object.keys(G.t.us.bf)); G.t.us.lineup.forEach(p => used.add(p.id));
   const ups = [];
   club.forEach(p => { if (!used.has(p.id)) return; const l = gainXP(p, 1 + (won ? 1 : 0) + Math.floor((G.xp && G.xp[p.id]) || 0)); if (l.length) ups.push({ name: p.name, lvl: p.lvl }); });
-  run.history.push({ stage: run.stage, opp: G.oppName, us: G.score.us, them: G.score.opp, won, elite: !!G.elite, boss: G.bossId || null });
+  run.history.push({ stage: run.stage, opp: G.oppName, us: G.score.us, them: G.score.opp, won, elite: !!G.elite, boss: G.bossId || null, lv: G.bossLv || 1, rival: !!G.rival });
   run.tricks = (G.tricks || []).slice();
   if (G.freePenny) { const c0 = (run.tricksAtStart || 0) + 1, c1 = run.tricks.filter(x => x === 'penny').length; if (c1 >= c0) run.tricks.splice(run.tricks.indexOf('penny'), 1); }
   run.tricks = run.tricks.slice(0, TRICK_MAX);
@@ -1851,7 +1867,7 @@ const api = {
   MOODS, moodOf, morOf, teamMorale, outOfPos, teamDef, swapOrder, swapPositions, normalizeRun,
   SEEDS, codeInfo, makeSeedTeam, normCode,
   PLAYS, FRONT_OFFICE, fansFor, relicSlots, relicPack, hasPlay,
-  BOSSES, READ_CAP, readsOf, SEASON_LIKE, makeFranchiseTeam, relicChoices, DRAFT_SLOTS, draftRound, tradeValue, acceptOffer, oppTradeVerdict, doOppTrade,
+  BOSSES, READ_CAP, readsOf, TEAM_BOSS, bossRules, LEVEL_NAME, SEASON_LIKE, makeFranchiseTeam, relicChoices, DRAFT_SLOTS, draftRound, tradeValue, acceptOffer, oppTradeVerdict, doOppTrade,
   TEAMS, LEAGUES, teamName, stageLabel, TIERS, MODES, PRESSURE, DAILY_MODS, EVENTS, buildCfg, dailyInfo, eventChoices, resolveEvent, maxLosses, totalStages, allPlayers, rollTier,
   RELICS, QUIRKS, TRAINING, ARCH, BAT_TRAITS, PIT_TRAITS, APPR_BAT, APPR_PIT, POS, STAGE_LABELS, TOTAL_STAGES, MAX_LOSSES, GAME_LEN,
   newDraft, startRun, oppFor, makeShop, makeRewards, rerollShop, placePlayer, applyTraining, addRelic, playerAt, finishGame,
