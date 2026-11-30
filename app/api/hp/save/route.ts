@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await db.from('hp_saves').select('data, updated_at').eq('code_hash', hashSaveCode(code)).maybeSingle();
   if (error) {
     console.error('[hp/save] load failed:', error.message);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', code: error.code || null }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ data: data.data, updated_at: data.updated_at });
@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest) {
   const { error } = await db.from('hp_saves').upsert({ code_hash: hashSaveCode(body.code), data: body.data, updated_at: new Date().toISOString() });
   if (error) {
     console.error('[hp/save] save failed:', error.message);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', code: error.code || null }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

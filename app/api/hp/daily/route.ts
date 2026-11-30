@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     .limit(25);
   if (error) {
     console.error('[hp/daily] load failed:', error.message);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', code: error.code || null }, { status: 500 });
   }
   return NextResponse.json({ rows: data || [] });
 }
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   }, { onConflict: 'day,pid_hash', ignoreDuplicates: true });
   if (error) {
     console.error('[hp/daily] post failed:', error.message);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', code: error.code || null }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }
