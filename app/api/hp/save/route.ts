@@ -2,11 +2,13 @@
 // Only a SHA-256 hash of the code is stored. Tables are service-role only (RLS, no policies).
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase-service';
-import { HP_SAVE_MAX_BYTES, hashSaveCode, validSaveCode } from '@/lib/hitPoints';
+import { HP_SAVE_MAX_BYTES, hashSaveCode, validSaveCode , hpConfigError } from '@/lib/hitPoints';
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   if (!validSaveCode(code)) return NextResponse.json({ error: 'Invalid code' }, { status: 400 });
+  const cfg = hpConfigError();
+  if (cfg) return NextResponse.json({ error: 'Server not configured', code: cfg }, { status: 503 });
   const db = createSupabaseServiceClient();
   const { data, error } = await db.from('hp_saves').select('data, updated_at').eq('code_hash', hashSaveCode(code)).maybeSingle();
   if (error) {
@@ -29,6 +31,8 @@ export async function PUT(request: NextRequest) {
   if (!validSaveCode(body.code) || !body.data || typeof body.data !== 'object') {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
+  const cfg = hpConfigError();
+  if (cfg) return NextResponse.json({ error: 'Server not configured', code: cfg }, { status: 503 });
   const db = createSupabaseServiceClient();
   const { error } = await db.from('hp_saves').upsert({ code_hash: hashSaveCode(body.code), data: body.data, updated_at: new Date().toISOString() });
   if (error) {

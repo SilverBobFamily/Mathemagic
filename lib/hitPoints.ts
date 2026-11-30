@@ -54,3 +54,10 @@ export function validDailyEntry(b: unknown, now: Date = new Date()): b is DailyE
     && typeof e.champ === 'boolean'
     && typeof e.team === 'string' && TEAM_RE.test(e.team);
 }
+
+/* the API needs the service-role key; say so plainly instead of crashing */
+export function hpConfigError(): string | null {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return 'missing_supabase_url';
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return 'missing_service_role_key';
+  return null;
+}

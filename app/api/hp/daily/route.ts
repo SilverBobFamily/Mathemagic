@@ -2,11 +2,13 @@
 // client-generated string, stored only as a hash. Service-role only tables.
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase-service';
-import { hashPid, validDailyEntry, validDay } from '@/lib/hitPoints';
+import { hashPid, validDailyEntry, validDay , hpConfigError } from '@/lib/hitPoints';
 
 export async function GET(request: NextRequest) {
   const day = request.nextUrl.searchParams.get('day');
   if (!validDay(day)) return NextResponse.json({ error: 'Invalid day' }, { status: 400 });
+  const cfg = hpConfigError();
+  if (cfg) return NextResponse.json({ error: 'Server not configured', code: cfg }, { status: 503 });
   const db = createSupabaseServiceClient();
   const { data, error } = await db.from('hp_daily')
     .select('name, wins, losses, champ, team')
@@ -31,6 +33,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
   if (!validDailyEntry(body)) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+  const cfg = hpConfigError();
+  if (cfg) return NextResponse.json({ error: 'Server not configured', code: cfg }, { status: 503 });
   const db = createSupabaseServiceClient();
   const { error } = await db.from('hp_daily').upsert({
     day: body.day, pid_hash: hashPid(body.pid), name: body.name.trim(),
