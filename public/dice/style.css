@@ -359,3 +359,13 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 
 .skill{margin-top:6px;font-size:19px;line-height:1.35}
 .bosstag.sm{font-size:8px;padding:2px 5px}
+
+/* ---------- round 5: cloud, collection, history, board ---------- */
+.code{font-family:var(--fh);font-size:18px;letter-spacing:2px;text-align:center;color:#ffcd75;background:#1a1c2c;border:3px solid #ffcd75;padding:10px;margin:6px 0}
+.cin{width:100%;font-family:var(--fh);font-size:14px;padding:10px;background:#1a1c2c;color:#f4f4f4;border:3px solid var(--line);text-transform:uppercase;margin:6px 0}
+.ach.lockd{opacity:.4}
+.hist{font-size:19px;line-height:1.4;margin-top:6px}
+.hist.champ{border-color:#ffcd75}
+.lbt{width:100%;font-size:20px;border-collapse:collapse}
+.lbt td,.lbt th{padding:4px 3px;text-align:left}
+.lbt tr.y td{color:#ffcd75}

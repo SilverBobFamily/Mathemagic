@@ -407,10 +407,20 @@ const STOPS = {
   dealer: { name: 'TRICK DEALER',  desc: 'Take 1 of 3 dice tricks, free.' },
   bookie: { name: 'THE BOOKIE',    desc: 'Bet on your next game.' },
 };
+const STOP_W = { shop: 3, rest: 2, camp: 3, event: 1, dealer: 2, bookie: 2 };
+function weightedPick(h, W, n) {
+  const pool = Object.keys(W), out = [];
+  while (out.length < n && pool.length) {
+    const tot = pool.reduce((a, k) => a + W[k], 0); let r = rf(h) * tot, i = 0;
+    for (; i < pool.length - 1; i++) { r -= W[pool[i]]; if (r < 0) break; }
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+}
 function makeMap(run) {
   const h = { rs: hashSeed(run.seed, 919) }, endless = isEndless(run), n = endless ? 80 : TOTAL_STAGES, map = [];
   for (let st = 0; st < n; st++) {
-    const stops = st === 0 ? [] : sample(h, Object.keys(STOPS), st % 3 === 0 ? 3 : 2);
+    const stops = st === 0 ? [] : weightedPick(h, STOP_W, st % 3 === 0 ? 3 : 2);
     const boss = endless ? st % 10 === 9 : st >= 8;
     map.push({ stops, elite: !boss && st >= 1 && chance(h, 0.55) });
   }
@@ -883,6 +893,16 @@ const EVENTS = {
   gum:     { title: 'MYSTERY BUBBLE GUM', text: 'A pack of gum in the dugout has a weird glow. Chewing it feels like a bad idea.' },
   socks:   { title: 'LUCKY SOCKS', text: 'A fan offers you a pair of socks that haven\'t been washed since 2004. Supposedly lucky. $7.' },
   dogs:    { title: 'DOLLAR DOG NIGHT', text: 'The whole lineup wants to hit the concourse before the game.' },
+  craps:   { title: 'DICE IN THE TUNNEL', text: 'The bullpen has a game going in the tunnel. $3 to roll a d20. 11 or better pays $8.' },
+  oracle:  { title: 'THE FORTUNE TELLER', text: 'A woman with a crystal ball sets up by the batting cage. She says she sees a big hit in your future. $4 a reading.' },
+  batguy:  { title: 'THE BAT GUY', text: 'A guy is selling hand-turned maple bats out of his van. "These have pop," he says. $6.' },
+  film2:   { title: 'FILM ROOM', text: 'The video coordinator found something in their tendencies. Or you could just let the guys go home early.' },
+  heat:    { title: 'HEAT WAVE', text: 'It\'s 104 degrees on the field. The pitchers are melting.' },
+  walkon:  { title: 'WALK-ON TRYOUT', text: 'A kid jumped the fence and is begging for a tryout. He is very, very fast.' },
+  box:     { title: 'DO NOT OPEN', text: 'There\'s a box in the clubhouse. It says DO NOT OPEN in red marker. It is humming.' },
+  salt:    { title: 'THE SALT CIRCLE', text: 'Your catcher wants to pour a ring of salt around the dugout. He says it keeps the slumps out.' },
+  agent:   { title: 'SUPER AGENT', text: 'An agent in sunglasses says his client wants a "show of respect." $4 should cover it.' },
+  dice:    { title: 'LUCKY DICE', text: 'You find a pair of dice on the bus floor. They\'re warm.' },
 };
 function eventChoices(run) {
   const e = run.event; if (!e) return [];
@@ -891,13 +911,23 @@ function eventChoices(run) {
     case 'scout':  return [{ label: 'PAY $5', desc: 'Sign a Rare or Legendary prospect', ok: g >= 5 }, { label: 'HANG UP', desc: 'Nothing happens', ok: true }];
     case 'poker':  return [{ label: 'BUY IN $4', desc: '50%: win $9. 50%: lose it', ok: g >= 4 }, { label: 'GO TO BED', desc: 'Nothing happens', ok: true }];
     case 'mentor': return [{ label: 'TAKE THE LESSONS', desc: 'Weakest hitter: +1 CON, +1 EYE', ok: true }, { label: 'BUY THE MEMOIR', desc: '+$4', ok: true }];
-    case 'hammy':  return [{ label: 'PLAY THROUGH IT', desc: 'Fastest hitter: -8 SPD for good', ok: true }, { label: 'PAY THE TRAINER', desc: '-$3, no harm done', ok: g >= 3 }];
+    case 'hammy':  return [{ label: 'PLAY THROUGH IT', desc: 'Fastest hitter: -1 SPD for good', ok: true }, { label: 'PAY THE TRAINER', desc: '-$3, no harm done', ok: g >= 3 }];
     case 'fans':   return [{ label: 'PASS THE HAT', desc: '+$5', ok: true }, { label: 'FEED OFF IT', desc: '+1 CLUTCH every game, rest of the run', ok: true }];
     case 'trade':  return [{ label: 'MAKE THE DEAL', desc: 'Worst hitter for a mystery player', ok: true }, { label: 'HANG UP', desc: 'Nothing happens', ok: true }];
-    case 'rain':   return [{ label: 'CAGE WORK', desc: '+4 STF to every pitcher', ok: true }, { label: 'SIGN AUTOGRAPHS', desc: '+$3', ok: true }];
+    case 'rain':   return [{ label: 'CAGE WORK', desc: '+1 STF to every pitcher', ok: true }, { label: 'SIGN AUTOGRAPHS', desc: '+$3', ok: true }];
     case 'gum':    return [{ label: 'CHEW IT', desc: 'Random relic. Next opponent gets an extra trick', ok: true }, { label: 'TOSS IT', desc: 'Nothing happens', ok: true }];
     case 'socks':  return [{ label: 'BUY THE SOCKS $7', desc: '+1 loss allowed this run', ok: g >= 7 }, { label: 'NO THANKS', desc: 'Nothing happens', ok: true }];
-    case 'dogs':   return [{ label: 'LET THEM EAT', desc: 'Every hitter +3 POW, -3 SPD', ok: true }, { label: 'SALAD BAR', desc: 'Every hitter +2 EYE', ok: true }];
+    case 'craps':  return [{ label: 'ROLL IT $3', desc: 'd20: 11+ wins $8', ok: g >= 3 }, { label: 'WALK AWAY', desc: 'Nothing happens', ok: true }];
+    case 'oracle': return [{ label: 'PAY $4', desc: 'A free dice trick and +1 CON for one hitter', ok: g >= 4 }, { label: 'NO THANKS', desc: 'Nothing happens', ok: true }];
+    case 'batguy': return [{ label: 'BUY ONE $6', desc: 'A random hitter: Power die +1 size', ok: g >= 6 }, { label: 'PASS', desc: 'Nothing happens', ok: true }];
+    case 'film2':  return [{ label: 'WATCH THE FILM', desc: 'Everyone gains 2 XP', ok: true }, { label: 'SEND THEM HOME', desc: '+10 morale for everyone', ok: true }];
+    case 'heat':   return [{ label: 'ICE BATHS $3', desc: 'Pitchers +15 morale', ok: g >= 3 }, { label: 'TOUGH IT OUT', desc: 'Every pitcher -1 STA for good, +$3', ok: true }];
+    case 'walkon': return [{ label: 'GIVE HIM A SHOT', desc: 'A fast rookie: Speed die d10', ok: true }, { label: 'CALL SECURITY', desc: 'Nothing happens', ok: true }];
+    case 'box':    return [{ label: 'OPEN IT', desc: 'Something cursed, and $6', ok: true }, { label: 'LEAVE IT', desc: 'Nothing happens', ok: true }];
+    case 'salt':   return [{ label: 'LET HIM', desc: 'Everyone +12 morale', ok: true }, { label: 'NO SALT', desc: 'Your catcher sulks, +$2', ok: true }];
+    case 'agent':  return [{ label: 'PAY $4', desc: 'Your best hitter +15 morale', ok: g >= 4 }, { label: 'REFUSE', desc: 'Your best hitter -20 morale', ok: true }];
+    case 'dice':   return [{ label: 'KEEP THEM', desc: 'A free Weighted Die trick', ok: true }, { label: 'ROLL THEM', desc: 'd20, then pocket half of it in dollars', ok: true }];
+    case 'dogs':   return [{ label: 'LET THEM EAT', desc: 'Every hitter +1 POW, -1 SPD', ok: true }, { label: 'SALAD BAR', desc: 'Every hitter +1 EYE', ok: true }];
   }
   return [];
 }
@@ -914,6 +944,7 @@ function resolveEvent(run, idx) {
   const ch = eventChoices(run)[idx]; if (!ch || !ch.ok) return null;
   const h = run; let text = '', give = null;
   const lu = run.lineup;
+  if (['craps', 'oracle', 'batguy', 'film2', 'heat', 'walkon', 'box', 'salt', 'agent', 'dice'].includes(e.id)) return resolveEvent2(run, e, idx, h, lu);
   switch (e.id) {
     case 'scout':
       if (idx === 0) {
@@ -934,7 +965,7 @@ function resolveEvent(run, idx) {
       break;
     case 'hammy': {
       const p = lu.reduce((a, q) => (q.spd > a.spd ? q : a), lu[0]);
-      if (idx === 0) { p.spd = Math.max(20, p.spd - 8); bumpMor(p, 8, run.relics); text = p.name + ' plays through it. -8 SPD, but he loves you for it (+8 morale).'; }
+      if (idx === 0) { p.spd = Math.max(20, p.spd - 10); bumpMor(p, 8, run.relics); text = p.name + ' plays through it. -1 SPD, but he loves you for it (+8 morale).'; }
       else { run.gold -= 3; text = 'The trainer works a miracle. ' + p.name + ' is fine.'; }
       break;
     }
@@ -953,7 +984,7 @@ function resolveEvent(run, idx) {
       } else text = 'You hang up. Loyalty.';
       break;
     case 'rain':
-      if (idx === 0) { run.pitchers.forEach(p => { p.stf = Math.min(99, p.stf + 4); }); text = 'Bullpen sessions in the cage. +4 STF to every pitcher.'; }
+      if (idx === 0) { run.pitchers.forEach(p => { p.stf = Math.min(150, p.stf + 10); }); text = 'Bullpen sessions in the cage. +1 STF to every pitcher.'; }
       else { run.gold += 3; text = 'Sharpies out. +$3.'; }
       break;
     case 'gum':
@@ -969,8 +1000,57 @@ function resolveEvent(run, idx) {
       else text = 'Your nose thanks you.';
       break;
     case 'dogs':
-      if (idx === 0) { lu.forEach(p => { p.pow = Math.min(99, p.pow + 3); p.spd = Math.max(20, p.spd - 3); bumpMor(p, 6, run.relics); }); text = 'Thirty-six hot dogs later: +3 POW, -3 SPD, +6 morale.'; }
-      else { lu.forEach(p => { p.eye = Math.min(99, p.eye + 2); }); text = 'Clean living. +2 EYE.'; }
+      if (idx === 0) { lu.forEach(p => { p.pow = Math.min(150, p.pow + 10); p.spd = Math.max(20, p.spd - 10); bumpMor(p, 6, run.relics); }); text = 'Thirty-six hot dogs later: +1 POW, -1 SPD, +6 morale.'; }
+      else { lu.forEach(p => { p.eye = Math.min(150, p.eye + 10); }); text = 'Clean living. +1 EYE.'; }
+      break;
+  }
+  run.event = null;
+  return { text, give };
+}
+function resolveEvent2(run, e, idx, h, lu) {
+  let text = '', give = null;
+  const club = lu.concat(run.pitchers), best = lu.reduce((a, p) => (ovr(p) > ovr(a) ? p : a), lu[0]);
+  const trick = () => pick(h, Object.keys(TRICKS).filter(k => trickOk(k, run)));
+  switch (e.id) {
+    case 'craps':
+      if (idx === 0) { run.gold -= 3; const d = ri(h, 1, 20); if (d >= 11) { run.gold += 8; text = 'You roll a ' + d + '. The tunnel erupts. +$8.'; } else text = 'You roll a ' + d + '. The setup man takes your $3.'; }
+      else text = 'Smart. The house always wins.';
+      break;
+    case 'oracle':
+      if (idx === 0) { run.gold -= 4; const p = pick(h, lu); p.con = Math.min(150, p.con + 10); give = { t: 'trick', id: trick() }; text = 'She saw ' + p.name + ' hitting one out. +1 CON. She also slips you a trick.'; }
+      else text = 'She calls you a skeptic. Fair.';
+      break;
+    case 'batguy':
+      if (idx === 0) { run.gold -= 6; const c = lu.filter(p => (p.pd || 0) < DIE_MAX); const p = c.length ? pick(h, c) : lu[0]; giveDice(p); if (p.pd < DIE_MAX) p.pd++; text = p.name + ' loves the new lumber. Power die is now a ' + DIE_NAME[p.pd] + '.'; }
+      else text = 'He drives off into the sunset.';
+      break;
+    case 'film2':
+      if (idx === 0) { const ups = []; club.forEach(p => { if (gainXP(p, 2).length) ups.push(p.name); }); text = 'Two hours of tape. Everyone +2 XP.' + (ups.length ? ' Level up: ' + ups.join(', ') + '.' : ''); }
+      else { club.forEach(p => bumpMor(p, 10, run.relics)); text = 'Early night. Everyone +10 morale.'; }
+      break;
+    case 'heat':
+      if (idx === 0) { run.gold -= 3; run.pitchers.forEach(p => bumpMor(p, 15, run.relics)); text = 'Ice baths all around. Pitchers +15 morale.'; }
+      else { run.pitchers.forEach(p => { p.sta = Math.max(3, p.sta - 1); }); run.gold += 3; text = 'They sweat it out. Every pitcher -1 STA. You save $3 on ice.'; }
+      break;
+    case 'walkon':
+      if (idx === 0) { TAKEN = rosterNames(run); const p = genBatter(h, stageQuality(run.stage) - 4, { spd: 25 }, 0.3, 'C'); TAKEN = null; p.sd = 3; give = { t: 'bat', p }; text = p.name + ' runs a 6.2 sixty. Speed die: d10.'; }
+      else text = 'Security walks him out. He waves on his way.';
+      break;
+    case 'box':
+      if (idx === 0) { run.gold += 6; const c = Object.keys(RELICS).filter(k => RELICS[k].curse && !run.relics.includes(k)); if (c.length) { const id = pick(h, c); give = { t: 'relic', id }; text = 'Inside: $6 and ' + RELICS[id].name + '. It is still humming.'; } else text = 'Inside: $6. Lucky.'; }
+      else text = 'Some boxes should stay closed.';
+      break;
+    case 'salt':
+      if (idx === 0) { club.forEach(p => bumpMor(p, 12, run.relics)); text = 'Salt everywhere. Nobody slips into a slump. Everyone +12 morale.'; }
+      else { const c = lu.find(p => (p.fpos || p.pos) === 'C') || lu[0]; bumpMor(c, -12, run.relics); run.gold += 2; text = c.name + ' is not happy about it. You sell the salt for $2.'; }
+      break;
+    case 'agent':
+      if (idx === 0) { run.gold -= 4; bumpMor(best, 15, run.relics); text = best.name + ' feels respected. +15 morale.'; }
+      else { bumpMor(best, -20, run.relics); text = best.name + ' heard about it. -20 morale.'; }
+      break;
+    case 'dice':
+      if (idx === 0) { give = { t: 'trick', id: 'weighted' }; text = 'They always seem to land on 15.'; }
+      else { const d = ri(h, 1, 20), g = Math.floor(d / 2); run.gold += g; text = 'You roll a ' + d + '. +$' + g + '.'; }
       break;
   }
   run.event = null;
