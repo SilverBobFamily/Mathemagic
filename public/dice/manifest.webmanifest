@@ -1,6 +1,6 @@
 {
-  "name": "Diamond Dice",
-  "short_name": "Diamond Dice",
+  "name": "Hit Points",
+  "short_name": "Hit Points",
   "description": "A baseball roguelite with d20 dice. Roll for it.",
   "start_url": "/dice/index.html",
   "scope": "/dice/",
