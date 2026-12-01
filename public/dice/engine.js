@@ -1492,7 +1492,7 @@ function applyOutcome(G, code, b, bm, o) {
   const me = { p: b };
   const [r1, r2, r3] = R;
   switch (code) {
-    case 'K': out(me, 0, 0); break;
+    case 'K': out(me, 0, 0); nb[0] = r1 || null; nb[1] = r2 || null; nb[2] = r3 || null; break;
     case 'BB': {
       if (r1 && r2 && r3) score(r3, 3);
       if (r1 && r2) { nb[2] = r2; mv(r2, 2, 3); } else if (r2) nb[1] = r2;
