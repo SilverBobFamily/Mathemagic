@@ -106,15 +106,20 @@ D.GEAR = {
   lucky:    {name:'Lucky Coin',slot:'trinket',reroll:1,r:2,cost:450,note:'Reroll one miss per fight'},
   phylactery:{name:'Phylactery of Vigor',slot:'trinket',regen:3,r:3,cost:1300,note:'Heal 3 HP each round'}
 };
+/* Merchant unlock level for a piece of gear: cheap commons from level 1, stronger stock as you level. Legendaries are loot only. */
+D.minLvl = function(id){ var g=D.GEAR[id]; if (g.r>=3) return 99;
+  if (g.r===0) return g.cost<=45?1:3;
+  if (g.r===1) return g.cost<=150?4:6;
+  return g.cost<=450?7:8; };
 D.GEARBY = function(r){ var o=[]; for (var k in D.GEAR) if (D.GEAR[k].r===r) o.push(k); return o; };
 
 /* Consumables */
 D.ITEMS = {
-  potion:   {name:'Healing Potion', heal:[2,4,2], cost:25, desc:'Heal 2d4+2.'},
-  greater:  {name:'Greater Healing',heal:[4,4,4], cost:70, desc:'Heal 4d4+4.'},
-  bomb:     {name:'Alchemist Fire', dmg:[2,6],    cost:35, desc:'Throw for 2d6 fire. Auto-hit.'},
-  elixir:   {name:'Elixir of Rage', buff:'rage',  cost:45, desc:'+3 damage on attacks this fight.'},
-  scroll:   {name:'Scroll of Revival',revive:1,  cost:200,desc:'Auto-revive at half HP if you fall. Single use.'}
+  potion:   {lvl:1, name:'Healing Potion', heal:[2,4,2], cost:25, desc:'Heal 2d4+2.'},
+  greater:  {lvl:3, name:'Greater Healing',heal:[4,4,4], cost:70, desc:'Heal 4d4+4.'},
+  bomb:     {lvl:1, name:'Alchemist Fire', dmg:[2,6],    cost:35, desc:'Throw for 2d6 fire. Auto-hit.'},
+  elixir:   {lvl:2, name:'Elixir of Rage', buff:'rage',  cost:45, desc:'+3 damage on attacks this fight.'},
+  scroll:   {lvl:5, name:'Scroll of Revival',revive:1,  cost:200,desc:'Auto-revive at half HP if you fall. Single use.'}
 };
 
 /* Monsters. cr scales loot/xp. hp/ac/atk bonus/damage dice. tags: undead, beast, etc. */

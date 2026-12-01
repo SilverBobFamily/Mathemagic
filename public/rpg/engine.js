@@ -97,10 +97,18 @@ function sellVal(id){ return Math.max(1,Math.floor(Dd.GEAR[id].cost/2)); }
 function sell(id){ var i=G.s.bag.indexOf(id); if (i<0) return false; G.s.bag.splice(i,1); G.s.gold+=sellVal(id); save(); return true; }
 function buyGear(id){ var c=Dd.GEAR[id].cost; if (G.s.gold<c) return false; G.s.gold-=c; G.s.bag.push(id); save(); return true; }
 function buyItem(id){ var c=Dd.ITEMS[id].cost; if (G.s.gold<c) return false; G.s.gold-=c; G.s.inv[id]=(G.s.inv[id]||0)+1; save(); return true; }
-function shopStock(){ // town stock grows with max floor reached
-  var f=G.s.maxFloor, out=[], rarCap = f>=3?2:f>=1?1:0;
-  for (var k in Dd.GEAR){ var g=Dd.GEAR[k]; if (g.r<=rarCap && g.cost<=Math.max(120,f*300+150) && g.r<3) out.push(k); }
-  return out;
+function shopStock(){ // merchant stock grows with hero level
+  var lv=G.s.hero.lvl, out=[];
+  for (var k in Dd.GEAR) if (Dd.minLvl(k)<=lv) out.push(k);
+  return out.sort(function(a,b){ return Dd.GEAR[a].cost-Dd.GEAR[b].cost; });
+}
+function itemStock(){ var lv=G.s.hero.lvl; return Object.keys(Dd.ITEMS).filter(function(k){ return Dd.ITEMS[k].lvl<=lv; }); }
+function shopNext(){ // next hero level that adds anything to the shop, or 0
+  var lv=G.s.hero.lvl, best=0;
+  function chk(l){ if (l>lv && l<99 && (!best||l<best)) best=l; }
+  for (var k in Dd.GEAR) chk(Dd.minLvl(k));
+  for (var t in Dd.ITEMS) chk(Dd.ITEMS[t].lvl);
+  return best;
 }
 function canWear(h,id){ return true; }
 function innCost(){ return 10*G.s.hero.lvl; }
@@ -408,11 +416,11 @@ function applyFx(fx,res){
 
 function descend(){ enterFloor(G.s.floor+1); }
 function toTown(){ var s=G.s; s.room=0; s.route=null; G.c=null; save(); }
-function dungeonShopStock(){ var l=[]; ['potion','greater','bomb','elixir'].forEach(function(k){ l.push(k); }); if (G.s.floor>=2) l.push('scroll'); return l; }
+function dungeonShopStock(){ return itemStock(); }
 
 root.E={ R:R,d:d,d20:d20,newHero:newHero,m:m,gear:gear,maxHp:maxHp,ac:ac,atkBonus:atkBonus,spellDC:spellDC,spellMod:spellMod,spellAtk:spellAtk,initBonus:initBonus,stat:stat,hasFeat:hasFeat,
   G:G,fresh:fresh,save:save,load:load,wipe:wipe,say:say,addXp:addXp,xpToNext:xpToNext,knownSpells:knownSpells,equip:equip,unequip:unequip,sell:sell,sellVal:sellVal,buyGear:buyGear,buyItem:buyItem,
-  shopStock:shopStock,innCost:innCost,longRest:longRest,shortRest:shortRest,floorInfo:floorInfo,enterFloor:enterFloor,genDoors:genDoors,DOOR:DOOR,resolveDoor:resolveDoor,startFight:startFight,
+  shopStock:shopStock,itemStock:itemStock,shopNext:shopNext,innCost:innCost,longRest:longRest,shortRest:shortRest,floorInfo:floorInfo,enterFloor:enterFloor,genDoors:genDoors,DOOR:DOOR,resolveDoor:resolveDoor,startFight:startFight,
   playerAct:playerAct,alive:alive,target:target,setTarget:setTarget,afterFight:afterFight,treasure:treasure,trapCheck:trapCheck,pickEvent:pickEvent,riddleEvent:riddleEvent,numberLock:numberLock,eventOpt:eventOpt,descend:descend,toTown:toTown,
   dungeonShopStock:dungeonShopStock,pickMonsters:pickMonsters};
 if (typeof module!=='undefined') module.exports=root.E;

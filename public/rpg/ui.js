@@ -68,8 +68,8 @@ R.sheet=function(){
 function sellList(){ if(!S.bag.length) return ''; return '<h3>Sell your gear</h3>'+S.bag.map(function(id){ var g=D.GEAR[id]; return '<div class="card"><div class="row"><div class="sp">'+gname(id)+'<div class="dim sm">'+g.slot+' - '+gdesc(id)+'</div></div>'+btn('sell','Sell '+E.sellVal(id)+'g','','',id)+'</div></div>'; }).join(''); }
 R.shop=function(){
   var gear=E.shopStock().map(function(id){ var g=D.GEAR[id]; return '<div class="card"><div class="row"><div class="sp">'+gname(id)+'<div class="dim sm">'+g.slot+' - '+gdesc(id)+'</div></div>'+btn('buyg',g.cost+'g','','go',id,S.gold<g.cost)+'</div></div>'; }).join('');
-  var items=Object.keys(D.ITEMS).map(function(id){ var t=D.ITEMS[id]; return '<div class="card"><div class="row"><div class="sp">'+t.name+' <span class="dim sm">(have '+(S.inv[id]||0)+')</span><div class="dim sm">'+t.desc+'</div></div>'+btn('buyi',t.cost+'g','','go',id,S.gold<t.cost)+'</div></div>'; }).join('');
-  return '<div class="screen"><div class="row"><h2 class="sp">Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">Stock improves as you reach deeper floors. Sell gear below or from the Hero screen.</p>'+sellList()+'<h3>Supplies</h3>'+items+'<h3>Gear</h3>'+gear+'<div class="mt">'+btn('town','Back')+'</div></div>';
+  var items=E.itemStock().map(function(id){ var t=D.ITEMS[id]; return '<div class="card"><div class="row"><div class="sp">'+t.name+' <span class="dim sm">(have '+(S.inv[id]||0)+')</span><div class="dim sm">'+t.desc+'</div></div>'+btn('buyi',t.cost+'g','','go',id,S.gold<t.cost)+'</div></div>'; }).join('');
+  return '<div class="screen"><div class="row"><h2 class="sp">Merchant</h2><span class="y">'+S.gold+'g</span></div><p class="dim sm">'+(E.shopNext()?'Stock improves as you level. More arrives at level '+E.shopNext()+'.':'Full stock unlocked.')+' Sell gear below or from the Hero screen.</p>'+sellList()+'<h3>Supplies</h3>'+items+'<h3>Gear</h3>'+gear+'<div class="mt">'+btn('town','Back')+'</div></div>';
 };
 R.doors=function(){
   var f=E.floorInfo(), r=S.route;
