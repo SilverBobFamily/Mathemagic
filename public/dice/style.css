@@ -406,3 +406,21 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .btn.go .bnum em.up{color:#1a1c2c}
 
 .card .nm .tb,.px .tb{margin-right:5px}
+
+/* ---------- round 8: pitch guessing, big spots, moments ---------- */
+.hand{display:inline-block;font-family:'Press Start 2P',monospace;font-size:8px;padding:2px 4px;margin-right:4px;border:2px solid #566c86;color:#94b0c2;vertical-align:middle}
+.pline{display:flex;align-items:center;gap:5px;margin:4px 0 2px}
+.pline .btn.sm{flex:1;padding:5px 2px;min-width:0}
+.pline .btn.sm small{display:block;font-size:14px}
+.pline .weakp{border-color:#b13e53}
+.plab{font-family:'Press Start 2P',monospace;font-size:8px;color:#ffcd75;width:44px;flex:none}
+.phint{font-size:16px;color:var(--dim);margin-bottom:4px;line-height:1.3}
+.pitchl{font-family:'Press Start 2P',monospace;font-size:9px;color:#94b0c2;margin-bottom:2px}
+.pitchl.g{color:#a7f070}.pitchl.r{color:#ef7d57}
+.panel.bigspot{border-color:#ffcd75;box-shadow:0 0 0 2px #ffcd75,0 0 16px rgba(255,205,117,.5);animation:bigpulse 1s steps(2) infinite alternate}
+@keyframes bigpulse{to{box-shadow:0 0 0 2px #fff3c4,0 0 24px rgba(255,205,117,.8)}}
+.bigtag{font-family:'Press Start 2P',monospace;font-size:11px;color:#1a1c2c;background:#ffcd75;display:inline-block;padding:4px 8px;margin-bottom:4px;letter-spacing:1px}
+.panel.moment{border-color:#73eff7}
+.panel.moment .bigtag{background:#73eff7}
+.mtext{font-size:21px;line-height:1.35;margin:4px 0 8px}
+.rrb{margin-top:8px;width:100%}

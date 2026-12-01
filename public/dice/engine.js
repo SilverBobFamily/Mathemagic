@@ -61,6 +61,42 @@ function rollPower(h, ix, adv, reroll1) {
   const a = one(), b = one(); return { n: Math.max(a, b), rolls: [a, b], adv: true };
 }
 const tierDie = t => ({ C: 0, U: 1, R: 2, L: 3 })[t || 'C'] || 0;
+/* ---------- pitch mix + handedness ----------
+   Every pitcher throws a FASTBALL, a BREAKING ball and a CHANGEUP in his own mix. Hitters can
+   sit on one: guess right for ADVANTAGE, guess wrong and the swing is -2. Both come from the
+   player's look number, so every existing player already has them. */
+const PITCHES = { fb: { name: 'FASTBALL', short: 'FB' }, brk: { name: 'BREAKING', short: 'BRK' }, off: { name: 'CHANGEUP', short: 'CH' } };
+const PITCH_KEYS = ['fb', 'brk', 'off'];
+const MIX_STYLE = [{ fb: 60, brk: 25, off: 15, style: 'POWER ARM' }, { fb: 30, brk: 50, off: 20, style: 'SPIN DOCTOR' }, { fb: 35, brk: 20, off: 45, style: 'CRAFTY' }];
+const WEAK_PITCH = 20;
+function mixOf(p) {
+  const L = (p && p.look) || 7;
+  const st = MIX_STYLE[p && p.trait === 'fireball' ? 0 : p && p.trait === 'sinker' ? 2 : L % 3];
+  const j = (Math.floor(L / 3) % 11) - 5, k = Math.floor(L / 33) % 2 ? 'brk' : 'off';
+  const m = { fb: st.fb, brk: st.brk, off: st.off }; m.fb += j; m[k] -= j;
+  return m;
+}
+const mixStyle = p => MIX_STYLE[p && p.trait === 'fireball' ? 0 : p && p.trait === 'sinker' ? 2 : ((p && p.look) || 7) % 3].style;
+const bestPitch = m => PITCH_KEYS.reduce((a, k) => (m[k] > m[a] ? k : a), 'fb');
+/* the mix right now, with situational tells: a winded arm leans on the heater, with two outs he goes to his best pitch */
+function mixNow(G, key, p) {
+  const m = mixOf(p), tells = [];
+  if (gasOf(G, key, p) < 0) { m.fb += 20; tells.push('Winded: leans on the heater'); }
+  if (G.outs === 2) { const b = bestPitch(m); m[b] += 10; tells.push('Two outs: goes to his best pitch'); }
+  const tot = m.fb + m.brk + m.off;
+  PITCH_KEYS.forEach(k => { m[k] = Math.round(100 * m[k] / tot); });
+  m.tells = tells;
+  return m;
+}
+function wPitch(h, m) { let r = rf(h) * (m.fb + m.brk + m.off); for (const k of PITCH_KEYS) { r -= m[k]; if (r < 0) return k; } return 'fb'; }
+/* you know an enemy pitcher's mix after seeing him twice, or with scouting */
+function mixKnown(G, p) {
+  if (!p) return false;
+  if (G.t.us.pitchers.some(x => x.id === p.id)) return true;
+  return (G.seen && G.seen[p.id] >= 2) || G.t.us.relics.includes('scouting') || !!G.film || !!(G.mx && G.mx.tip && G.mx.tip[p.id]);
+}
+const handOf = p => (p && p.hand) || (((p && p.look) || 7) % 10 < 3 ? 'L' : 'R');
+
 function giveDice(p) {
   if (p.lvl == null) p.lvl = 1;
   if (p.xp == null) p.xp = 0;
@@ -463,7 +499,7 @@ function takeStop(run, id) {
   if (!stopPending(run) || !run.map[run.stage].stops.includes(id)) return null;
   run.stopTaken = run.stage; run.lastStop = id;
   const out = { id, text: '' };
-  const club = run.lineup.concat(run.pitchers);
+  const club = clubOf(run);
   if (id === 'shop') { run.shop = makeShop(run, { bonus: 2, sale: true }); out.text = 'The shop restocks: two extra items, 25% off.'; }
   if (id === 'rest') { club.forEach(p => bumpMor(p, 20, run.relics)); out.text = 'A day at the beach. Everyone +20 morale.'; }
   if (id === 'camp') { out.ups = []; club.forEach(p => { if (gainXP(p, 2).length) out.ups.push(p.name + ' (LV ' + p.lvl + ')'); }); out.text = 'Two-a-days. Everyone +2 XP.' + (out.ups.length ? ' Level up: ' + out.ups.join(', ') + '.' : ''); }
@@ -786,6 +822,7 @@ function startRun(opt, seed, teamKey, o) {
   };
   run.schedule = makeSchedule(run, teamKey);
   run.map = makeMap(run); run.stopTaken = -1; run.tricks = []; run.mgr = null; run.rec = { ps: {}, crits: 0, best: null, ks: 0 };
+  { const hb = { rs: hashSeed(seed, 31) }; TAKEN = rosterNames(run); run.bench = [genBatter(hb, 44, null, 0.2, 'C')]; TAKEN = null; }
   run.shop = makeShop(run);
   if (mode === 'trade') run.trades = makeTradeOffers(run);
   return run;
@@ -886,7 +923,7 @@ function oppFor(run) {
   const h = { rs: hashSeed(run.seed, 100 + st) };
   const boss = endless ? (st % 5 === 4) : st >= 8;
   let S = endless ? 44 + st * 2.0 + (boss ? 3 : 0) : 44 + st * 2.1 + (boss ? 1 : 0) + (st === 11 ? 2 + cfg.wsBoost : 0);
-  S += cfg.oppBoost - 3; // tiers add ~3 on average; boss skills carry the rest
+  S += cfg.oppBoost - 1; // tiers add ~3 on average; boss skills carry the rest
   let key = run.schedule[st];
   if (!key) { const keys = Object.keys(TEAMS).filter(k => k !== run.team); key = keys[Math.abs(hashSeed(run.seed, 777 + st)) % keys.length]; }
   const T = TEAMS[key];
@@ -1090,7 +1127,7 @@ function resolveEvent2(run, e, idx, h, lu) {
 }
 
 function makeTraining(h, n) { return sample(h, Object.keys(TRAINING), n); }
-function rosterNames(run) { return new Set(run.lineup.concat(run.pitchers).map(p => p.name)); }
+function rosterNames(run) { return new Set(clubOf(run).map(p => p.name)); }
 /* Hold a shop item you can't afford yet. It survives rerolls and new shops, but costs $1 more every game you hold it. */
 const HOLD_MAX = 2;
 function toggleHold(run, i) {
@@ -1164,11 +1201,19 @@ function rerollShop(run) {
   run.shop = makeShop(run);
   return true;
 }
-/* slot index: 0-8 lineup, 9-11 pitchers */
-function playerAt(run, slot) { return slot < 9 ? run.lineup[slot] : run.pitchers[slot - 9]; }
+/* slot index: 0-8 lineup, 9-11 pitchers, 12-13 bench */
+const BENCH_MAX = 2;
+const clubOf = run => run.lineup.concat(run.pitchers, run.bench || []);
+function playerAt(run, slot) { return slot < 9 ? run.lineup[slot] : slot < 12 ? run.pitchers[slot - 9] : (run.bench || [])[slot - 12]; }
+/* bench <-> lineup: the bench bat takes the starter's spot and position */
+function swapBench(run, bi, li) {
+  const b = (run.bench || [])[bi], s = run.lineup[li]; if (!b || !s) return false;
+  b.fpos = s.fpos || s.pos; run.lineup[li] = b; run.bench[bi] = s; return true;
+}
 function placePlayer(run, p, slot) {
   if (p.kind === 'bat' && slot < 9) { const old = run.lineup[slot]; p.fpos = (old && (old.fpos || old.pos)) || POS[slot]; if (!p.pos) p.pos = p.fpos; if (p.mor == null) p.mor = 50; run.lineup[slot] = p; }
-  else if (p.kind !== 'bat' && slot >= 9) run.pitchers[slot - 9] = p;
+  else if (p.kind === 'bat' && slot >= 12 && slot < 12 + BENCH_MAX) { run.bench = run.bench || []; if (p.mor == null) p.mor = 50; run.bench[Math.min(slot - 12, run.bench.length)] = p; }
+  else if (p.kind !== 'bat' && slot >= 9 && slot < 12) run.pitchers[slot - 9] = p;
   else return false;
   return true;
 }
@@ -1298,7 +1343,7 @@ function newGame(run) {
     clutch: Math.max(0, cfgOf(run).clutch + (run.clutchBonus || 0) + (run.relics.includes('seeds') ? 2 : 0) + (teamMorale(run.lineup.concat(run.pitchers)) >= 70 ? 1 : 0) - (teamMorale(run.lineup.concat(run.pitchers)) <= 30 ? 1 : 0)), used: {},
     log: [], pa: 0,
     t: {
-      us:  { lineup: run.lineup.map(p => Object.assign({}, p)), pitchers: run.pitchers.map(p => Object.assign({}, p)), pi: 0, idx: 0, bf: {}, relics: run.relics.slice(), quirks: [] },
+      us:  { lineup: run.lineup.map(p => Object.assign({}, p)), pitchers: run.pitchers.map(p => Object.assign({}, p)), bench: (run.bench || []).map(p => Object.assign({}, p)), pi: 0, idx: 0, bf: {}, relics: run.relics.slice(), quirks: [] },
       opp: { lineup: opp.lineup, pitchers: opp.pitchers, pi: 0, idx: 0, bf: {}, relics: [], quirks: opp.quirks },
     },
     stats: { hr: 0, runs: 0, steals: 0, k: 0, crits: 0 },
@@ -1317,6 +1362,8 @@ function newGame(run) {
     t.bf[sp.id] = Math.max(0, sp.sta + (sp.trait === 'workhorse' ? 4 : 0) - ri(hp, 2, 6));
     t.idx = ri(hp, 0, 8);
   });
+  // about three games in four, one strange thing happens
+  { const hm = { rs: hashSeed(G.rs, 99) }; G.seen = {}; G.mx = { tip: {}, oppCtl: 0, usCtl: 0 }; G.momentAt = chance(hm, 0.75) ? ri(hm, 2, 9) : -1; G.momentRs = hashSeed(G.rs, 98); }
   startHalf(G);
   return G;
 }
@@ -1395,6 +1442,18 @@ function abSpec(G, side, o) {
   if (side === 'us' && G.film) S.ac -= 2;
   if (side === 'us' && G.horn === G.inn + G.half) S.swing += 2;
   if (o.trick === 'weighted' && side === 'us') { S.fixed = 15; S.notes.push('Weighted Die'); }
+  // guess the pitch
+  if (o.pitch) {
+    if (o.guess) { if (o.guess === o.pitch) { S.sA++; S.notes.push('Sat on it'); } else S.swing -= 2; }
+    if (mixOf(p)[o.pitch] < WEAK_PITCH) S.ac -= 1;
+  }
+  // platoon: lefty vs righty
+  if (handOf(b) !== handOf(p)) S.swing += 1;
+  // one-off moments
+  if (G.mx) {
+    if (side === 'us') { S.swing += (G.mx.tip && G.mx.tip[p.id]) || 0; S.ctl += G.mx.oppCtl || 0; }
+    else S.ctl += G.mx.usCtl || 0;
+  }
   if (o.trick === 'cork' && side === 'us') S.pdie += 2;
   if (o.trick === 'spitball' && side === 'opp') { S.sD++; S.swing -= 2; }
   if (b.trait === 'clutch' && c.risp) { S.sA++; S.notes.push('Clutch'); }
@@ -1646,26 +1705,133 @@ function nextPA(G, settingsMode) {
     const ai = oppAI(G);
     if (ai) { pa.auto = ai; return pa; }
     const pitcher2 = curPitcher(G, 'opp'); pa.pitcher = pitcher2; pa.gas = gasOf(G, 'opp', pitcher2);
-    const runners = !!(G.bases[0] || G.bases[1] || G.bases[2]);
-    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && runners);
+    const runners = !!(G.bases[0] || G.bases[1] || G.bases[2]), risp = !!(G.bases[1] || G.bases[2]);
+    const close = Math.abs(G.score.us - G.score.opp) <= 2;
+    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && close && (risp || (G.inn >= 9 && runners)));
+    pa.big = close && risp && G.inn >= 9;
+    pa.mix = mixNow(G, 'opp', pitcher2); pa.mixKnown = mixKnown(G, pitcher2);
+    pa.canPinch = (G.t.us.bench || []).length > 0;
     pa.canSteal = stealTarget(G) >= 0 && hasPlay(G, 'steal');
     pa.canBunt = (G.bases[0] || G.bases[1]) && !G.bases[2] && G.outs < 2 && hasPlay(G, 'bunt');
     pa.canClutch = G.clutch > 0;
-    if ((G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
+    if (G.bossId === 'signs' && (G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
     pa.canSigns = G.bossId === 'signs' && !G.signsUsed && Object.values(G.reads.bat).concat(Object.values(G.reads.pit)).some(v => v > 0);
   } else {
     const runners = !!(G.bases[0] || G.bases[1] || G.bases[2]);
-    const tired = pa.gas <= 0;
-    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && (runners || tired)) || (settingsMode === 'auto' && false);
+    const tired = pa.gas <= 0, risp = !!(G.bases[1] || G.bases[2]);
+    const close = Math.abs(G.score.us - G.score.opp) <= 2;
     pa.canPull = G.t.us.pi < G.t.us.pitchers.length - 1;
+    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && ((close && (risp || (G.inn >= 9 && runners))) || (tired && pa.canPull)));
+    pa.big = close && risp && G.inn >= 9;
+    pa.mix = mixNow(G, 'us', pit);
     pa.canIBB = !G.bases[0] && (G.bases[1] || G.bases[2]) && hasPlay(G, 'ibb');
     pa.canInfield = !!G.bases[2] && G.outs < 2 && hasPlay(G, 'infield');
     pa.canClutch = G.clutch > 0;
     if (settingsMode === 'auto' && tired && pa.canPull && pa.gas < -2) pa.autoPull = true;
-    if ((G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
+    if (G.bossId === 'signs' && (G.bossLv || 0) >= 3 && settingsMode !== 'auto') pa.decision = true;
     pa.canSigns = G.bossId === 'signs' && !G.signsUsed && Object.values(G.reads.bat).concat(Object.values(G.reads.pit)).some(v => v > 0);
   }
+  if (settingsMode !== 'auto' && G.momentAt >= 0 && !G.momentDone && G.pa >= G.momentAt) {
+    const ok = Object.keys(MOMENTS).filter(k => MOMENTS[k].ok(G, pa));
+    if (ok.length) pa.moment = G.momentId && ok.includes(G.momentId) ? G.momentId : (G.momentId = pick({ rs: G.momentRs }, ok));
+  }
   return pa;
+}
+
+/* ---------- one-off moments: a strange two-way choice, about once a game ---------- */
+const MOMENTS = {
+  tipping: { title: 'TIPPING PITCHES?', ok: (G, pa) => pa.side === 'us' && !(G.mx.tip && G.mx.tip[pa.pitcher.id]),
+    text: pa => `Your first-base coach swears ${pa.pitcher.name} is tipping his pitches.`,
+    opts: ['TRUST HIM|d20 9+: see his mix, +1 swing vs him all game. Miss: -1.', 'IGNORE IT|nothing changes'] },
+  ump: { title: 'TIGHT ZONE', ok: (G, pa) => !G.mx.oppCtl && !G.mx.usCtl,
+    text: () => 'The ump is squeezing everybody tonight.',
+    opts: ['ARGUE IT|d20 11+: their pitchers -1 Control all game. Miss: yours -1.', 'LET IT GO|nothing changes'] },
+  steal_home: { title: 'STEAL HOME?', ok: (G, pa) => pa.side === 'us' && !!G.bases[2] && G.outs < 2 && !G.bases[1],
+    text: (pa, G) => `Their pitcher isn't even looking at ${G.bases[2].p.name} on third.`,
+    opts: ['SEND HIM|d20 + Speed die: safe = a run. Miss: out at the plate.', 'HOLD HIM|play it straight'] },
+  mound: { title: 'MOUND VISIT', ok: (G, pa) => pa.side === 'opp' && pa.gas <= 4 && G.clutch > 0,
+    text: pa => `Your catcher wants to go talk to ${pa.pitcher.name}.`,
+    opts: ['GO TALK|+4 stamina for him. Costs 1 CLUTCH.', 'STAY PUT|he takes it as trust: +8 morale'] },
+  heckler: { title: 'HECKLER', ok: () => true,
+    text: (pa, G) => `A fan behind your dugout is riding ${(pa.side === 'us' ? pa.batter : pa.pitcher).name} hard.`,
+    opts: ['FIRE BACK|d20 8+: +8 morale and +1 CLUTCH. Miss: -8 morale.', 'TUNE HIM OUT|-3 morale'] },
+  rally: { title: 'RALLY TIME', ok: (G, pa) => pa.side === 'us' && G.score.us < G.score.opp && G.score.opp - G.score.us <= 3 && G.clutch > 0 && G.horn !== G.inn + G.half,
+    text: () => 'The crowd is on its feet, begging for a rally.',
+    opts: ['RALLY CAPS|+2 swing for everyone this inning. Costs 1 CLUTCH.', 'SAVE IT|keep the CLUTCH'] },
+};
+function momentOpts(id) { return MOMENTS[id].opts.map(s => { const [name, tag] = s.split('|'); return { name, tag }; }); }
+function momentText(G, pa, id) { return MOMENTS[id].text(pa, G); }
+function checkEv(G, cap, d, need, ok, verd, e) { return { kind: 'check', cap, d: d.n, need, ok, verd, e }; }
+function resolveMoment(G, pa, id, idx) {
+  G.momentDone = true;
+  const M = MOMENTS[id]; if (!M) return null;
+  const b = pa.batter, p = pa.pitcher, side = pa.side;
+  const ev = { type: 'moment', again: true, runs: 0, outs: 0, moves: [], text: '', label: M.title, good: true };
+  const mine = side === 'us' ? b : p, R = G.t.us.relics;
+  const myMine = (side === 'us' ? G.t.us.lineup : G.t.us.pitchers).find(x => x.id === mine.id) || mine;
+  if (idx === 1) {
+    if (id === 'mound') { bumpMor(myMine, 8, R); ev.text = p.name + ' waves the catcher off. He likes that you trust him.'; }
+    else if (id === 'heckler') { bumpMor(myMine, -3, R); ev.text = myMine.name + ' pretends not to hear it. He hears it.'; ev.good = false; }
+    else if (id === 'steal_home') ev.text = 'You hold the runner. Play it straight.';
+    else if (id === 'rally') ev.text = 'You save the CLUTCH for later.';
+    else ev.text = 'You let it go.';
+    ev.label = null;
+    return finishPA(G, side, ev, b, p, false);
+  }
+  if (id === 'tipping') {
+    const d = rollD20(G, false, false), ok = d.n >= 9;
+    G.mx.tip[p.id] = ok ? 1 : -1;
+    ev.roll = checkEv(G, 'TIPPING?', d, 9, ok, ok ? 'HE IS!' : 'HE ISN\'T');
+    ev.text = ok ? 'He IS tipping. You can read his mix, and +1 swing against him.' : 'Wrong read. Your hitters are guessing at ghosts: -1 swing vs him.';
+    ev.good = ok;
+  }
+  if (id === 'ump') {
+    const d = rollD20(G, false, false), ok = d.n >= 11;
+    if (ok) G.mx.oppCtl = -1; else G.mx.usCtl = -1;
+    ev.roll = checkEv(G, 'ARGUE', d, 11, ok, ok ? 'HE BUDGES' : 'HE DIGS IN');
+    ev.text = ok ? 'The zone opens up for you. Their pitchers -1 Control.' : 'Now he has it out for you. Your pitchers -1 Control.';
+    ev.good = ok;
+  }
+  if (id === 'steal_home') {
+    const r = G.bases[2], c = ctxFor(G, 'us', {});
+    const sd = Math.min(DIE_MAX, (r.p.sd || 0) + c.bm.sdie), mod = modOf(r.p.spd + c.bm.spd) + c.bm.stealR, dc = 16;
+    const d = rollD20(G, false, false), x = rollDie(G, sd), ok = d.n === 20 || (d.n !== 1 && d.n + mod + x >= dc);
+    ev.roll = checkEv(G, 'STEAL HOME', d, dc - mod, ok, ok ? 'SAFE!' : 'OUT AT HOME', x);
+    G.bases[2] = null;
+    if (ok) { ev.runs = 1; ev.moves.push({ p: r.p, from: 3, to: 4 }); ev.text = r.p.name + ' STEALS HOME!'; G.stats.steals++; G.stats.home = (G.stats.home || 0) + 1; }
+    else { ev.outs = 1; ev.moves.push({ p: r.p, from: 3, to: -1, at: 4 }); ev.text = r.p.name + ' is tagged out at the plate.'; ev.good = false; }
+  }
+  if (id === 'mound') { G.clutch--; const t = G.t.us; t.bf[p.id] = Math.max(0, (t.bf[p.id] || 0) - 4); ev.text = 'A quick talk on the mound. ' + p.name + ' gets 4 stamina back.'; }
+  if (id === 'heckler') {
+    const d = rollD20(G, false, false), ok = d.n >= 8;
+    ev.roll = checkEv(G, 'FIRE BACK', d, 8, ok, ok ? 'CROWD LOVES IT' : 'IT BACKFIRES');
+    if (ok) { bumpMor(myMine, 8, R); G.clutch++; ev.text = myMine.name + ' fires back. The crowd loves it: +1 CLUTCH.'; }
+    else { bumpMor(myMine, -8, R); ev.text = 'The heckler wins that round. ' + myMine.name + ' is rattled.'; ev.good = false; }
+  }
+  if (id === 'rally') { G.clutch--; G.horn = G.inn + G.half; ev.text = 'RALLY CAPS! +2 swing for everyone this inning.'; }
+  return finishPA(G, side, ev, b, p, false);
+}
+
+/* ---------- push your luck: stretch a hit for one more base ---------- */
+function stretchInfo(G, ev) {
+  if (!ev || ev.type !== 'pa' || ev.side !== 'us' || G.over || ev.halfEnded || G.half !== 'bot') return null;
+  const i = ev.code === '1B' ? 0 : ev.code === '2B' ? 1 : -1; if (i < 0) return null;
+  const r = G.bases[i]; if (!r || r.p.id !== ev.batter.id || G.bases[i + 1]) return null;
+  const c = ctxFor(G, 'us', {});
+  const sd = Math.min(DIE_MAX, (r.p.sd || 0) + c.bm.sdie + (r.p.trait === 'burner' ? 1 : 0));
+  const mod = modOf(r.p.spd + c.bm.spd), dc = 13 + (i === 1 ? 2 : 0) + Math.max(0, modOf(teamDef(G.t.opp.lineup) + c.fm.def));
+  return { i, sd, mod, dc, need: dc - mod, die: DIE_NAME[sd], to: i === 0 ? '2ND' : '3RD', p: r.p };
+}
+function stretch(G, ev0) {
+  const s = stretchInfo(G, ev0); if (!s) return null;
+  const r = G.bases[s.i], b = r.p, p = curPitcher(G, 'opp');
+  const d = rollD20(G, false, false), x = rollDie(G, s.sd), ok = d.n === 20 || (d.n !== 1 && d.n + s.mod + x >= s.dc);
+  const ev = { type: 'stretch', again: true, runs: 0, outs: 0, moves: [], label: ok ? 'SAFE!' : 'OUT!', good: ok };
+  ev.roll = { kind: 'check', cap: 'STRETCH IT', d: d.n, need: s.need, ok, verd: ok ? 'SAFE AT ' + s.to : 'THROWN OUT', e: x };
+  G.bases[s.i] = null;
+  if (ok) { G.bases[s.i + 1] = r; ev.moves.push({ p: b, from: s.i + 1, to: s.i + 2 }); ev.text = b.name + ' takes the extra base. Safe at ' + (s.i === 0 ? 'second!' : 'third!'); G.stats.stretch = (G.stats.stretch || 0) + 1; bumpMor(b, 3, G.t.us.relics); }
+  else { ev.outs = 1; ev.moves.push({ p: b, from: s.i + 1, to: -1, at: s.i + 2 }); ev.text = b.name + ' gets greedy and is thrown out.'; }
+  return finishPA(G, 'us', ev, b, p, false);
 }
 
 function stealTarget(G) {
@@ -1693,7 +1859,7 @@ function buntProb(G) { const s = buntSpec(G); return checkProb(s.mod, s.dc); }
 
 function finishPA(G, side, ev, b, p, consumed) {
   ev.side = side; ev.batter = b; ev.pitcher = p;
-  if (consumed) { G.t[side].idx++; const pk = other(side); G.t[pk].bf[p.id] = (G.t[pk].bf[p.id] || 0) + 1; G.pa++; }
+  if (consumed) { G.t[side].idx++; const pk = other(side); G.t[pk].bf[p.id] = (G.t[pk].bf[p.id] || 0) + 1; G.pa++; if (side === 'us') { G.seen = G.seen || {}; G.seen[p.id] = (G.seen[p.id] || 0) + 1; } }
   if (ev.runs) {
     G.score[side] += ev.runs; pushLine(G, side, ev.runs);
     if (side === 'us') G.stats.runs += ev.runs;
@@ -1789,6 +1955,15 @@ function resolve(G, pa, act) {
 
   if (act.type === 'clutchOnly') return null;
 
+  if (act.type === 'pinch' && side === 'us') {
+    const t = G.t.us, bp = (t.bench || [])[act.idx]; if (!bp) return null;
+    const slot = t.idx % 9, out = t.lineup[slot];
+    bp.fpos = out.fpos || out.pos; t.lineup[slot] = bp; t.bench.splice(act.idx, 1);
+    G.pinched = (G.pinched || []).concat(out.id);
+    const ev = { type: 'pinch', again: true, runs: 0, outs: 0, moves: [], text: bp.name + ' pinch-hits for ' + out.name + '.', label: 'PINCH HITTER', good: true };
+    return finishPA(G, side, ev, bp, p, false);
+  }
+
   // action tricks: they happen now, then the at-bat continues
   if (act.type === 'trick' && G.tricks && G.tricks.includes(act.id) && TRICKS[act.id] && TRICKS[act.id].act) {
     const id = act.id, T = TRICKS[id];
@@ -1861,14 +2036,35 @@ function resolve(G, pa, act) {
   if (act.clutch) G.clutch--;
   if (side === 'us' && o.insp) { if (G.insp[b.id] || !inspDie(b)) o.insp = false; else G.insp[b.id] = true; }
   if (act.trick && G.tricks && G.tricks.includes(act.trick) && TRICKS[act.trick] && !TRICKS[act.trick].act && TRICKS[act.trick].side === (side === 'us' ? 'bat' : 'pit')) { o.trick = act.trick; G.tricks.splice(G.tricks.indexOf(act.trick), 1); G.tricksUsed = (G.tricksUsed || 0) + 1; }
+  // the pitch: they throw from their mix, you sit on one (or not). Their hitters guess half the time.
+  if (side === 'us') { o.pitch = wPitch(G, mixNow(G, 'opp', p)); o.guess = PITCHES[act.guess] ? act.guess : null; }
+  else { o.pitch = PITCHES[act.pitch] ? act.pitch : wPitch(G, mixNow(G, 'us', p)); o.guess = chance(G, 0.5) ? wPitch(G, mixNow(G, 'us', p)) : null; }
   const S = abSpec(G, side, o), pr = { risp: S.risp, sinker: S.sinker };
   const dst = abDist(S);
   let R = rollAB(G, S);
+  R.pitch = o.pitch; R.guess = o.guess;
   let code = codeOf(G, R, S);
   let mull = false;
   if (side === 'us' && isOut(code) && pr.risp && G.t.us.relics.includes('mulligan') && !G.used.mulligan) {
-    G.used.mulligan = true; mull = true; R = rollAB(G, S); code = codeOf(G, R, S);
+    G.used.mulligan = true; mull = true; R = rollAB(G, S); R.pitch = o.pitch; R.guess = o.guess; code = codeOf(G, R, S);
   }
+  const pend = { side, b, p, act, o, S, pr, dst, R, code, mull };
+  // push your luck: an out on your own call can be re-rolled for a CLUTCH charge
+  if (side === 'us' && act.offer && isOut(code) && G.clutch > 0 && !(o.trick === 'penny')) {
+    return { type: 'offer', side, batter: b, pitcher: p, code, roll: R, chosen: true, pend };
+  }
+  return finishSwing(G, pend);
+}
+/* the player answered the re-roll offer */
+function settle(G, offer, reroll) {
+  const P = offer.pend;
+  if (reroll && G.clutch > 0) { G.clutch--; P.R = rollAB(G, P.S); P.R.pitch = P.o.pitch; P.R.guess = P.o.guess; P.code = codeOf(G, P.R, P.S); P.rerolled = true; }
+  else P.kept = true;
+  return finishSwing(G, P);
+}
+function finishSwing(G, P) {
+  const { side, b, p, act, o, S, pr, dst } = P;
+  let { R, code, mull } = P;
   let penny = false, charm = false;
   if (side === 'us' && o.trick === 'penny' && isOut(code)) { penny = true; R = rollAB(G, S); code = codeOf(G, R, S); }
   if (side === 'opp' && G.bossId === 'charms' && (G.bossLv || 1) >= 3 && isOut(code) && G.charmHalf !== G.inn + G.half) { G.charmHalf = G.inn + G.half; charm = true; R = rollAB(G, S); code = codeOf(G, R, S); }
@@ -1912,7 +2108,8 @@ function resolve(G, pa, act) {
     const nm = (side === 'us' ? APPR_BAT : APPR_PIT)[o.appr].name;
     if (read >= 2) text += ' They\'re reading ' + nm + ' (' + read + ').';
   }
-  const ev = { type: 'pa', code, text, runs: r.runs, outs: r.outs, moves: r.moves, ball, slam, mulligan: mull, clutch: o.clutch, appr: o.appr, read, roll: R, insp: !!o.insp, chosen: !!act.chosen, trick: o.trick || null,
+  if (P.rerolled) text = 'RE-ROLL! ' + text;
+  const ev = { type: 'pa', code, text, runs: r.runs, outs: r.outs, moves: r.moves, ball, slam, mulligan: mull, clutch: o.clutch, appr: o.appr, read, roll: R, insp: !!o.insp, chosen: !!act.chosen, trick: o.trick || null, rerolled: !!P.rerolled, shown: !!P.kept,
     prob: { K: dst.K, BB: dst.BB, H: dst['1B'] + dst['2B'] + dst['3B'] + dst.HR, HR: dst.HR } };
   return finishPA(G, side, ev, b, p, true);
 }
@@ -1928,12 +2125,12 @@ function finishGame(run, G) {
   const won = G.winner === 'us';
   // carry in-game morale back to the roster, then the result hits everyone
   const byId = {}; G.t.us.lineup.concat(G.t.us.pitchers).forEach(p => { byId[p.id] = p; });
-  const club = run.lineup.concat(run.pitchers);
+  const club = clubOf(run);
   club.forEach(p => { if (byId[p.id]) p.mor = morOf(byId[p.id]); });
   const margin = G.score.us - G.score.opp;
   const res = won ? (run.relics.includes('hypeman') ? 12 : 5) + (G.walkoff ? 4 : 0) : (margin <= -5 ? -10 : -6);
   club.forEach(p => { bumpMor(p, res, run.relics); p.mor = Math.round(morOf(p) + (50 - morOf(p)) * 0.25); });
-  const used = new Set(Object.keys(G.t.us.bf)); G.t.us.lineup.forEach(p => used.add(p.id));
+  const used = new Set(Object.keys(G.t.us.bf)); G.t.us.lineup.forEach(p => used.add(p.id)); (G.pinched || []).forEach(id => used.add(id));
   const ups = [];
   club.forEach(p => { if (!used.has(p.id)) return; const l = gainXP(p, 1 + (won ? 1 : 0) + Math.floor((G.xp && G.xp[p.id]) || 0)); if (l.length) ups.push({ name: p.name, lvl: p.lvl }); });
   run.history.push({ stage: run.stage, opp: G.oppName, us: G.score.us, them: G.score.opp, won, elite: !!G.elite, boss: G.bossId || null, lv: G.bossLv || 1, rival: !!G.rival });
@@ -1983,6 +2180,7 @@ const api = {
   TEAMS, LEAGUES, teamName, stageLabel, TIERS, MODES, PRESSURE, DAILY_MODS, EVENTS, buildCfg, dailyInfo, eventChoices, resolveEvent, maxLosses, totalStages, allPlayers, rollTier,
   RELICS, QUIRKS, TRAINING, ARCH, BAT_TRAITS, PIT_TRAITS, APPR_BAT, APPR_PIT, POS, STAGE_LABELS, TOTAL_STAGES, MAX_LOSSES, GAME_LEN,
   newDraft, startRun, oppFor, makeShop, makeRewards, rerollShop, placePlayer, applyTraining, addRelic, playerAt, finishGame,
+  PITCHES, PITCH_KEYS, WEAK_PITCH, mixOf, mixNow, mixKnown, mixStyle, bestPitch, handOf, MOMENTS, momentOpts, momentText, resolveMoment, stretchInfo, stretch, settle, clubOf, swapBench, BENCH_MAX,
   newGame, nextPA, resolve, preview, stealProb, buntProb, curPitcher, gasOf, ovr, playerPrice,
   abNeeds, stealNeed, buntNeed, toggleHold, HOLD_MAX,
   TRICKS, TRICK_MAX, addTrick, trickOk, MANAGERS, mgrOk, setManager, STOPS, stopPending, takeStop, takeDealer, BETS, placeBet, setUnlocked, relicOk,
