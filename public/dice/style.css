@@ -404,3 +404,5 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .bnum em{font-style:normal;font-size:12px;margin-left:4px}
 .bnum em.up{color:#a7f070}.bnum em.dn{color:#ef7d57}
 .btn.go .bnum em.up{color:#1a1c2c}
+
+.card .nm .tb,.px .tb{margin-right:5px}
