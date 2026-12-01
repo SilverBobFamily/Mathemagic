@@ -1311,14 +1311,14 @@ function askDecision(G, pa) {
       const tired = !bat && pa.gas <= 0;
       let h = `<div class="panel"><div class="row"><h3 class="sp">${bat ? 'YOU ARE UP: ' + pa.batter.name : 'ON THE MOUND: ' + pa.pitcher.name}</h3>${pa.canClutch ? `<button class="btn sm ${clutch ? 'on' : ''}" id="cl">CLUTCH x${G.clutch}</button>` : '<span class="dim">NO CLUTCH</span>'}</div>
       <div class="situ">${situation(G)}${tired ? ' <span class="r">ARM IS WINDED!</span>' : ''}</div>
-      <div class="dline">${diceLine(S)}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
+      <div class="dline"><span>${bat ? 'Roll this or better to hit it hard:' : 'They need this or better:'}</span>${S.notes.length ? ' <span class="r">' + S.notes.join(' ') + '</span>' : ''}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
 
-      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId === 'signs' ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}<small class="dh">${apprs[k].dice}</small>${needBlock(needs[k], bat, k === 'normal', needs.normal)}</button>`; }).join('')}</div>`;
+      <div class="grid2 appr">${keys.map(k => { const rd = G.bossId === 'signs' ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}${bigNeed(needs[k], needs.normal, bat, k === 'normal')}<small class="dh">${apprs[k].tag}</small></button>`; }).join('')}</div>`;
       const sp = [];
       if (bat) {
-        if (pa.canSteal) { const sn = E.stealNeed(G); sp.push(`<button class="btn" data-x="steal">STEAL ${sn.third ? '3RD' : '2ND'}<small>d20 + ${sn.die}: need ${sn.need}+</small></button>`); }
+        if (pa.canSteal) { const sn = E.stealNeed(G); sp.push(`<button class="btn" data-x="steal">STEAL ${sn.third ? '3RD' : '2ND'}<small>need ${sn.need}+</small></button>`); }
         if (pa.canSigns) sp.push(`<button class="btn gold" data-x="signs">CHANGE SIGNS<small>wipe every READ, once</small></button>`);
-        if (pa.canBunt) sp.push(`<button class="btn" data-x="bunt">BUNT<small>d20: need ${E.buntNeed(G).need}+</small></button>`);
+        if (pa.canBunt) sp.push(`<button class="btn" data-x="bunt">BUNT<small>need ${E.buntNeed(G).need}+</small></button>`);
       } else {
         if (pa.canIBB) sp.push(`<button class="btn" data-x="ibb">WALK HIM<small>intentional</small></button>`);
         if (pa.canInfield) sp.push(`<button class="btn ${infield ? 'on' : ''}" data-x="inf">INFIELD IN<small>${infield ? 'ON: holds runner, +hits' : 'cut off the run'}</small></button>`);
@@ -1350,7 +1350,7 @@ function askDecision(G, pa) {
       if (pa.gas <= 0 && pa.canPull) T.push(['tired', 'Your pitcher is <span class="r">gassed</span>. Tired arms get crushed. <span class="y">PULL</span> brings in a fresh reliever. You only have two.', '[data-x="pull"]']);
     }
     if (G.bossId === 'signs') T.push(['boss', 'Boss rules: every call you repeat gets <span class="r">READ</span>. The tag and the odds on each button show it. Switch it up, save CLUTCH for big spots, and burn <span class="y">CHANGE SIGNS</span> when they have you figured out.', '#panel']);
-    T.push(['dice', 'Before the swing, the pitcher rolls for control. Miss the number twice and it\'s a walk. Then the hitter swings: the number on each button is what he needs on the d20.', '.dline']);
+    T.push(['dice', 'The big number on each button is what the d20 needs to come up for solid contact. Lower is better for you at the plate.', '.dline']);
     if (iDie) T.push(['insp', 'This hitter is hot. <span class="y">INSPIRE</span> adds a d' + iDie + ' to his swing, once a game.', '#insp']);
     if (pa.canClutch) T.push(['clutch', '<span class="y">CLUTCH</span> gives ADVANTAGE: roll two d20s, keep the best. You get 3 a game. Tap it to arm it, then pick your play.', '#cl']);
     tips(T);
@@ -1358,6 +1358,13 @@ function askDecision(G, pa) {
 }
 
 /* ---------- dice readouts ---------- */
+function bigNeed(n, base, bat, isNormal) {
+  if (n.fixed) return `<span class="bnum">${n.hit <= 20 ? 'SURE HIT' : n.k ? 'SURE K' : 'WEAK'}</span>`;
+  const v = Math.min(20, n.hit), d = isNormal ? 0 : n.hit - base.hit;
+  const good = bat ? d < 0 : d > 0;
+  const adv = n.adv ? '<em class="up">ADV</em>' : n.dis ? '<em class="dn">DIS</em>' : '';
+  return `<span class="bnum">${v}+${d ? `<em class="${good ? 'up' : 'dn'}">${d > 0 ? '&uarr;' : '&darr;'}</em>` : ''}${adv}</span>`;
+}
 function needBlock(n, bat, isNormal, base) {
   if (n.fixed) return `<span class="ob need"><span class="or"><span>d20 LOCKED AT</span><b>${n.fixed}</b></span><span class="or"><span>RESULT</span><b>${n.hit <= 20 ? 'CONTACT' : n.k ? 'STRIKEOUT' : 'WEAK'}</b></span><span class="or"><span>${dn(n.pdie)}${n.dmg ? sgn(n.dmg) : ''} vs ${dn(n.mdie)}</span><b>HR ${n.hrAt}+</b></span></span>`;
   const ch = (v, bv, lowerIsGood) => (isNormal || v === bv ? '' : `<em class="${(v < bv) === lowerIsGood ? 'up' : 'dn'}">${v < bv ? '&darr;' : '&uarr;'}</em>`);
@@ -1378,23 +1385,35 @@ function diceLine(S) {
 }
 const d20s = r => (r.rolls.length > 1 ? r.rolls.map(x => `<i class="${x === r.n ? 'kept' : 'drop'}">${x}</i>`).join('') : `<i class="${r.n === 20 ? 'nat20' : r.n === 1 ? 'nat1' : 'kept'}">${r.n}</i>`);
 const OUTNAME = { K: 'STRIKEOUT', WO: 'WEAK CONTACT: OUT', HO: 'HARD-HIT OUT', '1B': 'SINGLE', '2B': 'DOUBLE', '3B': 'TRIPLE', HR: 'HOME RUN', BB: 'WALK' };
+const face = (n, cls, kind) => `<span class="bd ${kind || 'd20'} ${cls || ''}">${n}</span>`;
+function d20face(r, extra) {
+  // advantage/disadvantage: the kept die big, the other one small and faded
+  const keep = r.n, cls = r.fixed ? 'fixed' : keep >= 20 || extra === 'crit' ? 'nat20' : keep === 1 ? 'nat1' : '';
+  const other = r.rolls && r.rolls.length > 1 ? r.rolls.find((x, i) => i !== r.rolls.indexOf(keep)) : null;
+  return face(keep, cls) + (other != null ? face(other, 'drop') : '');
+}
+const rrow = (cap, dice, need, cls) => `<div class="rcap">${cap}</div><div class="rr ${cls || ''}">${dice}<span class="rvs">vs</span><span class="bneed">${need}</span></div>`;
 function rollHTML(ev) {
   const R = ev.roll; if (!R) return '';
-  if (R.kind === 'pickoff') return `<div class="rl"><b>PICKOFF</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>, needed ${R.need}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'GOT HIM' : 'SAFE'}</span></div>`;
-  if (R.kind === 'steal') return `<div class="rl"><b>STEAL</b> d20 <span class="dd"><i class="kept">${R.d}</i></span> + ${R.die} <span class="dd"><i class="kept">${R.e}</i></span> = <b>${R.d + R.e}</b>, needed ${R.dc - R.mod}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'SAFE' : 'OUT'}</span></div>`;
-  if (R.kind === 'bunt') return `<div class="rl"><b>BUNT</b> d20 <span class="dd"><i class="kept">${R.d}</i></span>, needed ${Math.max(2, R.dc - R.mod)}+ <span class="${R.ok ? 'g' : 'r'}">${R.ok ? 'DOWN' : 'MISSED'}</span>${R.ok ? ` <span class="dim">legs ${R.die}</span> <span class="dd"><i>${R.e}</i></span>` : ''}</div>`;
-  const L = [];
-  L.push(`<div class="rl"><b>CONTROL</b> ${R.ctl.map(c => `<span class="dd">${d20s(c.d)}</span> <span class="${c.ok ? 'g' : 'r'}">${c.ok ? 'STRIKE' : 'BALL'}</span>`).join(' ')} <span class="dim">needed ${Math.max(2, Math.min(20, R.dc - R.ctlMod))}+</span></div>`);
-  if (R.swing) {
-    const res = R.crit ? '<span class="y">NAT 20! CRIT</span>' : R.code === 'K' ? '<span class="r">WHIFF</span>' : R.code === 'WO' ? '<span class="dim">WEAK</span>' : '<span class="g">CONTACT</span>';
-    const hitNeed = Math.max(2, Math.min(20, R.ac - R.swingMod)), kNeed = Math.max(1, R.ac - R.whiff - R.swingMod);
-    L.push(`<div class="rl"><b>SWING</b> <span class="dd">${d20s(R.swing)}</span>${R.insp ? ` + d${R.inspDie} <span class="dd"><i class="kept">${R.insp}</i></span>` : ''} <span class="dim">needed ${hitNeed}+ (K on &le;${kNeed})</span> ${res}</div>`);
+  const good = ok => `<div class="rverd ${ok ? 'g' : 'r'}">`;
+  if (R.kind === 'pickoff') return rrow('PICKOFF', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : ''), R.need + '+') + good(R.ok) + (R.ok ? 'GOT HIM' : 'SAFE') + '</div>';
+  if (R.kind === 'steal') return rrow('STEAL', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : '') + '<span class="rop">+</span>' + face(R.e, '', 'dn'), (R.dc - R.mod) + '+') + good(R.ok) + (R.ok ? 'SAFE!' : 'OUT') + '</div>';
+  if (R.kind === 'bunt') return rrow('BUNT', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : ''), Math.max(2, R.dc - R.mod) + '+') + good(R.ok) + (R.ok ? 'BUNT DOWN' : 'MISSED IT') + '</div>';
+  const L = [], ctlNeed = Math.max(2, Math.min(20, R.dc - R.ctlMod));
+  const hitGood = ['1B', '2B', '3B', 'HR', 'BB'].includes(R.code) === (ev.side === 'us');
+  if (R.code === 'BB') {
+    L.push(rrow('PITCHER CONTROL', R.ctl.map(x => face(x.d.n, x.d.n === 1 ? 'nat1' : '')).join(''), ctlNeed + '+'));
+  } else if (R.swing) {
+    const need = Math.max(2, Math.min(20, R.ac - R.swingMod));
+    L.push(rrow(R.ctl.length > 1 ? 'SWING (after a ball)' : 'SWING', d20face(R.swing, R.crit ? 'crit' : '') + (R.insp ? '<span class="rop">+</span>' + face(R.insp, 'insp', 'dn') : ''), need + '+', R.crit ? 'crit' : R.swing.n === 1 ? 'fail' : ''));
   }
   if (R.pow) {
-    const pw = R.pow.map(x => `<span class="dd">${x.rolls.map(v => `<i class="${x.rolls.length > 1 && v !== x.n ? 'drop' : 'kept'}">${v}</i>`).join('')}</span>`).join('+');
-    L.push(`<div class="rl"><b>DAMAGE</b> ${dn(R.pdie)} ${pw}${sgn(R.dmgMod)} &minus; ${dn(R.mdie)} <span class="dd"><i class="kept">${R.mov}</i></span> = <b>${R.dmg}</b> <span class="dim">(HR ${R.hrAt}+)</span>${R.spd ? ` <span class="dim">legs ${dn(R.sdie)}</span> <span class="dd"><i>${R.spd}</i></span>` : ''}</div>`);
+    const pw = R.pow.map(x => face(x.n, R.crit ? 'nat20' : '', 'dn')).join('<span class="rop">+</span>');
+    const m = R.dmgMod ? `<span class="rmod">${sgn(R.dmgMod)}</span>` : '';
+    L.push(`<div class="rcap">POWER vs MOVEMENT</div><div class="rr">${pw}${m}<span class="rop">&minus;</span>${face(R.mov, 'mv', 'dn')}<span class="rvs">=</span><span class="bneed">${R.dmg}</span></div>`);
   }
-  L.push(`<div class="rl big ${['1B', '2B', '3B', 'HR', 'BB'].includes(R.code) === (ev.side === 'us') ? 'g' : 'r'}">${R.legs === 'stretch' ? 'HUSTLE DOUBLE' : OUTNAME[R.code] || ''}</div>`);
+  const word = R.legs === 'stretch' ? 'HUSTLE DOUBLE' : OUTNAME[R.code] || '';
+  L.push(`<div class="rverd ${hitGood ? 'g' : 'r'} ${R.crit ? 'critw' : ''}">${R.crit ? 'CRIT! ' : R.swing && R.swing.n === 1 ? 'NAT 1! ' : ''}${word}</div>`);
   return L.join('');
 }
 function rollShort(ev) {

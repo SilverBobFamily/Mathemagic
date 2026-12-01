@@ -374,3 +374,33 @@ h3 .chip{font-size:16px;vertical-align:1px;margin:0 0 0 4px}
 .title .grid2{width:260px !important}
 .title .grid2 .btn{width:auto;min-width:0;padding:10px 4px;font-size:9px}
 .title .grid2 .btn small{font-size:15px}
+
+/* ---------- round 6: big dice readout, simpler buttons ---------- */
+.rollp{align-items:center;text-align:center}
+.rcap{font-family:var(--fh);font-size:8px;color:var(--dim);letter-spacing:1px;margin-top:2px}
+.rr{display:flex;align-items:center;justify-content:center;gap:8px}
+.bd{display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;font-family:'Press Start 2P',monospace;font-size:19px;color:#1a1c2c;background:#73eff7;border:3px solid #f4f4f4;border-radius:12px}
+.bd.dn{background:#f4f4f4;border-radius:4px;width:42px;height:42px;font-size:16px}
+.bd.mv{background:#ef7d57}
+.bd.insp{background:#a7f070}
+.bd.drop{width:30px;height:30px;font-size:10px;opacity:.4}
+.bd.fixed{background:#41a6f6}
+.bd.nat20{background:#ffcd75;border-color:#fff3c4;box-shadow:0 0 0 3px #ffcd75,0 0 18px 6px rgba(255,205,117,.75);animation:natglow .5s steps(2) infinite alternate}
+.bd.nat1{background:#b13e53;color:#f4f4f4;border-color:#ef7d57;animation:natshake .12s steps(2) 6}
+@keyframes natglow{to{box-shadow:0 0 0 3px #fff3c4,0 0 26px 10px rgba(255,205,117,.9)}}
+@keyframes natshake{50%{transform:translateX(4px) rotate(4deg)}}
+.bneed{font-family:'Press Start 2P',monospace;font-size:19px;color:#ffcd75;min-width:50px}
+.rvs,.rop{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--dim)}
+.rmod{font-family:'Press Start 2P',monospace;font-size:12px;color:#f4f4f4}
+.rverd{font-family:'Press Start 2P',monospace;font-size:14px;margin-top:6px}
+.rverd.critw{color:#ffcd75;text-shadow:0 0 8px #ffcd75}
+.rollp.last .bd{width:28px;height:28px;font-size:11px;border-width:2px;border-radius:6px;box-shadow:none;animation:none}
+.rollp.last .bd.drop{width:20px;height:20px;font-size:8px}
+.rollp.last .bneed{font-size:11px;min-width:28px}
+.rollp.last .rverd{font-size:10px;margin-top:2px}
+.rollp.last .rcap{display:none}
+.bnum{display:block;font-family:'Press Start 2P',monospace;font-size:20px;margin:6px 0 2px;color:#f4f4f4}
+.btn.go .bnum{color:#1a1c2c}
+.bnum em{font-style:normal;font-size:12px;margin-left:4px}
+.bnum em.up{color:#a7f070}.bnum em.dn{color:#ef7d57}
+.btn.go .bnum em.up{color:#1a1c2c}
