@@ -368,6 +368,38 @@ const TRICKS = {
   ice:      { name: 'Ice Bucket',   side: 'pit', price: 3, act: true, desc: 'Your pitcher gets 4 stamina back.' },
 };
 const TRICK_MAX = 3;
+
+/* ---------- item rarity ----------
+   Relics and tricks come Common, Uncommon, Rare or Legendary. Rare items can't show up until
+   game 3 of a season and Legendary until game 7; after that the odds keep climbing. */
+const TIER_ORDER = ['C', 'U', 'R', 'L'];
+const RELIC_TIER = {
+  pine_tar: 'C', radar_gun: 'C', eye_black: 'C', rosin: 'C', cleats: 'C', piggy: 'C', stereo: 'C', hypeman: 'C', steal_signs: 'C',
+  corked_bat: 'U', gold_glove: 'U', rally_cap: 'U', bullpen_cart: 'U', scouting: 'U', veteran: 'U', even_steven: 'U', two_out: 'U', seeds: 'U', pockets: 'U', greedy_owner: 'U',
+  launch: 'R', stretch: 'R', mulligan: 'R', loaded_dice: 'R', hot_hand: 'R', ace_hole: 'R', big_game: 'R', glass_cannon: 'R', black_cat: 'R',
+  snake_eyes: 'L', moonshot: 'L',
+};
+const TRICK_TIER = { ice: 'C', horn: 'C', penny: 'C', spitball: 'U', cork: 'U', film: 'U', pickoff: 'R', weighted: 'R' };
+const RELIC_PRICE = { C: 4, U: 5, R: 7, L: 9 }, TRICK_PRICE = { C: 3, U: 4, R: 5, L: 6 };
+Object.keys(RELICS).forEach(k => { const t = RELIC_TIER[k] || 'U'; RELICS[k].tier = t; RELICS[k].price = RELIC_PRICE[t] - (RELICS[k].curse ? 1 : 0); });
+Object.keys(TRICKS).forEach(k => { const t = TRICK_TIER[k] || 'C'; TRICKS[k].tier = t; TRICKS[k].price = TRICK_PRICE[t]; });
+/* the highest rarity that can drop at this point in the run */
+function itemCap(run, bump) {
+  const st = run.stage || 0;
+  const i = isEndless(run) ? (st < 3 ? 1 : st < 8 ? 2 : 3) : (st < 2 ? 1 : st < 6 ? 2 : 3);
+  return Math.min(3, i + (bump || 0));
+}
+/* pick one id from a pool: roll a rarity (better odds deeper in the run), capped, then step down until something fits */
+function pickItem(h, run, ids, tierOf, bump) {
+  if (!ids.length) return null;
+  const lift = isEndless(run) ? Math.min(1, (run.stage || 0) / 30) : Math.min(1, (run.stage || 0) / 14);
+  let t = Math.min(TIER_ORDER.indexOf(rollTier(h, lift + (bump ? 0.15 : 0))), itemCap(run, bump));
+  for (; t >= 0; t--) { const c = ids.filter(k => tierOf(k) === TIER_ORDER[t]); if (c.length) return pick(h, c); }
+  const low = ids.filter(k => TIER_ORDER.indexOf(tierOf(k)) <= itemCap(run, bump));
+  return low.length ? pick(h, low) : null;
+}
+const relicTier = k => RELICS[k].tier, trickTier = k => TRICKS[k].tier;
+function pickItems(h, run, ids, tierOf, n, bump) { const pool = ids.slice(), out = []; while (out.length < n && pool.length) { const id = pickItem(h, run, pool, tierOf, bump); if (!id) break; out.push(id); pool.splice(pool.indexOf(id), 1); } return out; }
 const trickOk = (k, run) => gateOk(TRICKS[k].ach, run);
 function addTrick(run, id) { run.tricks = run.tricks || []; if (run.tricks.length >= TRICK_MAX) return false; run.tricks.push(id); return true; }
 
@@ -436,7 +468,7 @@ function takeStop(run, id) {
   if (id === 'rest') { club.forEach(p => bumpMor(p, 20, run.relics)); out.text = 'A day at the beach. Everyone +20 morale.'; }
   if (id === 'camp') { out.ups = []; club.forEach(p => { if (gainXP(p, 2).length) out.ups.push(p.name + ' (LV ' + p.lvl + ')'); }); out.text = 'Two-a-days. Everyone +2 XP.' + (out.ups.length ? ' Level up: ' + out.ups.join(', ') + '.' : ''); }
   if (id === 'event') { run.event = { id: pick(run, Object.keys(EVENTS)) }; out.event = true; }
-  if (id === 'dealer') { run.dealer = sample(run, Object.keys(TRICKS).filter(k => trickOk(k, run)), 3); out.dealer = run.dealer; }
+  if (id === 'dealer') { run.dealer = pickItems(run, run, Object.keys(TRICKS).filter(k => trickOk(k, run)), trickTier, 3); out.dealer = run.dealer; }
   if (id === 'bookie') { run.bets = sample(run, Object.keys(BETS), 3); out.bets = run.bets; }
   return out;
 }
@@ -769,7 +801,7 @@ function makeFranchiseTeam(seed, teamKey) {
   const pitchers = [genPitcher(h, 47 - age(sp.tier), 'sp', 0.3, sp.tier, sp.name)].concat(rest.map(x => genPitcher(h, 45 - age(x.tier), 'rp', 0.3, x.tier, x.name)));
   return { lineup, pitchers };
 }
-function relicChoices(seed, pack) { return sample({ rs: hashSeed(seed, 31) }, Object.keys(RELICS).filter(k => k !== 'piggy' && !RELICS[k].curse && relicOk(k) && relicPack(k) <= (pack || 0)), 3); }
+function relicChoices(seed, pack) { return sample({ rs: hashSeed(seed, 31) }, Object.keys(RELICS).filter(k => k !== 'piggy' && !RELICS[k].curse && relicOk(k) && relicPack(k) <= (pack || 0) && 'CU'.includes(RELICS[k].tier)), 3); }
 
 /* ---------- draft day ---------- */
 const DRAFT_SLOTS = POS.concat(['SP', 'RP', 'RP']);
@@ -991,7 +1023,7 @@ function resolveEvent(run, idx) {
       if (idx === 0) {
         const pool = Object.keys(RELICS).filter(k => !run.relics.includes(k) && relicOk(k, run) && relicPack(k) <= (cfgOf(run).relicPack || 0));
         run.nextQuirk = 1;
-        if (pool.length) { const id = pick(h, pool); give = { t: 'relic', id }; text = 'You feel... different. Found: ' + RELICS[id].name + '. The next team heard about it, though.'; }
+        if (pool.length) { const id = pickItem(h, run, pool, relicTier); give = { t: 'relic', id }; text = 'You feel... different. Found: ' + RELICS[id].name + '. The next team heard about it, though.'; }
         else { run.gold += 4; text = 'Nothing happens, except $4 falls out of the wrapper.'; }
       } else text = 'Into the trash it goes.';
       break;
@@ -1010,7 +1042,7 @@ function resolveEvent(run, idx) {
 function resolveEvent2(run, e, idx, h, lu) {
   let text = '', give = null;
   const club = lu.concat(run.pitchers), best = lu.reduce((a, p) => (ovr(p) > ovr(a) ? p : a), lu[0]);
-  const trick = () => pick(h, Object.keys(TRICKS).filter(k => trickOk(k, run)));
+  const trick = () => pickItem(h, run, Object.keys(TRICKS).filter(k => trickOk(k, run)), trickTier);
   switch (e.id) {
     case 'craps':
       if (idx === 0) { run.gold -= 3; const d = ri(h, 1, 20); if (d >= 11) { run.gold += 8; text = 'You roll a ' + d + '. The tunnel erupts. +$8.'; } else text = 'You roll a ' + d + '. The setup man takes your $3.'; }
@@ -1088,7 +1120,7 @@ function makeShopFresh(run, keep, xo) {
   const scout = run.mgr === 'scout';
   const nRelic = run.stage >= 6 ? 2 : 1, nPlayer = 1 + (run.stage >= 3 ? 1 : 0) + (cfg.shopBonus || 0) + (scout ? 2 : 0) + (xo.bonus ? 1 : 0), nTrain = run.stage >= 4 ? 2 : 1;
   const nTrick = 1 + (xo.bonus ? 1 : 0);
-  sample(h, relicPool, nRelic).forEach(id => items.push({ t: 'relic', id, price: RELICS[id].price + up }));
+  pickItems(h, run, relicPool, relicTier, nRelic).forEach(id => items.push({ t: 'relic', id, price: RELICS[id].price + up }));
   for (let i = 0; i < nPlayer; i++) {
     // alternate hitters and arms so the shop always has pitching in rotation
     const wantArm = nPlayer === 1 ? run.stage % 2 === 1 : i % 2 === 1;
@@ -1098,7 +1130,7 @@ function makeShopFresh(run, keep, xo) {
   const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k) && !(keep || []).some(x => x.t === 'play' && x.id === k));
   if (lockedPlays.length) { const id = pick(h, lockedPlays); items.push({ t: 'play', id, price: 4 + up }); }
   makeTraining(h, nTrain).forEach(id => items.push({ t: 'train', id, price: (TRAINING[id].cost || 3) + up }));
-  sample(h, Object.keys(TRICKS).filter(k => trickOk(k, run)), nTrick).forEach(id => items.push({ t: 'trick', id, price: TRICKS[id].price + up }));
+  pickItems(h, run, Object.keys(TRICKS).filter(k => trickOk(k, run)), trickTier, nTrick).forEach(id => items.push({ t: 'trick', id, price: TRICKS[id].price + up }));
   const greedy = run.relics.includes('greedy_owner') ? 1 : 0;
   items.forEach(it => { it.price += greedy; if (xo.sale) it.price = Math.max(1, Math.ceil(it.price * 0.75)); });
   TAKEN = null; POOL = null;
@@ -1112,17 +1144,17 @@ function makeRewards(run) {
   const owned = new Set(run.relics);
   const pool = Object.keys(RELICS).filter(k => !owned.has(k) && relicOk(k, run) && relicPack(k) <= (cfg.relicPack || 0));
   const out = [];
-  if (pool.length) out.push({ t: 'relic', id: pick(h, pool) });
+  if (pool.length) out.push({ t: 'relic', id: pickItem(h, run, pool, relicTier) });
   if (chance(h, 0.5)) { const b = genBatter(h, q, null, 0.55, rollTier(h, lift, lx)); out.push({ t: 'bat', p: b }); }
   else { const pa = genPitcher(h, q, chance(h, 0.4) ? 'sp' : 'rp', 0.6, rollTier(h, lift, lx)); out.push({ t: 'pit', p: pa }); }
   const pp = genPitcher(h, q, chance(h, 0.4) ? 'sp' : 'rp', 0.6, rollTier(h, lift, lx));
-  const mix = [{ t: 'pit', p: pp }, { t: 'train', id: pick(h, Object.keys(TRAINING)), free: true }, { t: 'gold', amt: 6 }, { t: 'trick', id: pick(h, Object.keys(TRICKS).filter(k => trickOk(k, run))) }];
+  const mix = [{ t: 'pit', p: pp }, { t: 'train', id: pick(h, Object.keys(TRAINING)), free: true }, { t: 'gold', amt: 6 }, { t: 'trick', id: pickItem(h, run, Object.keys(TRICKS).filter(k => trickOk(k, run)), trickTier) }];
   const lockedPlays = Object.keys(PLAYS).filter(k => run.plays && !run.plays.includes(k));
   if (lockedPlays.length) { mix.push({ t: 'play', id: pick(h, lockedPlays) }); mix.push({ t: 'play', id: pick(h, lockedPlays) }); }
   out.push(pick(h, mix));
   TAKEN = null; POOL = null;
   const res = out.slice(0, cfg.rewardN);
-  if (run.eliteWon) { const extra = Object.keys(RELICS).filter(k => !owned.has(k) && !res.some(x => x.id === k) && relicOk(k, run) && !RELICS[k].curse && relicPack(k) <= (cfg.relicPack || 0)); if (extra.length) res.push({ t: 'relic', id: pick(h, extra) }); }
+  if (run.eliteWon) { const extra = Object.keys(RELICS).filter(k => !owned.has(k) && !res.some(x => x.id === k) && relicOk(k, run) && !RELICS[k].curse && relicPack(k) <= (cfg.relicPack || 0)); if (extra.length) res.push({ t: 'relic', id: pickItem(h, run, extra, relicTier, 1) }); }
   return res;
 }
 function rerollShop(run) {
@@ -1276,7 +1308,7 @@ function newGame(run) {
   if (run.mgr === 'grinder') G.clutch += 1;
   run.tricksAtStart = (run.tricks || []).filter(x => x === 'penny').length;
   if (run.mgr === 'gambler') { G.tricks.push('penny'); G.freePenny = true; }
-  if (run.relics.includes('pockets') && G.tricks.length < TRICK_MAX) G.tricks.push(pick({ rs: hashSeed(G.rs, 77) }, Object.keys(TRICKS).filter(k => trickOk(k, run))));
+  if (run.relics.includes('pockets') && G.tricks.length < TRICK_MAX) G.tricks.push(pickItem({ rs: hashSeed(G.rs, 77) }, run, Object.keys(TRICKS).filter(k => trickOk(k, run)), trickTier));
   if (run.mgr === 'shrink') G.t.us.lineup.concat(G.t.us.pitchers).forEach(p => { p.mor = Math.max(morOf(p), 60); });
   // six innings already happened: starters are tired, and the order is somewhere mid-lineup
   const hp = { rs: hashSeed(G.rs, 61) };

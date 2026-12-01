@@ -375,6 +375,7 @@ function traitChip(p) {
 function traitDesc(p) { if (!p.trait) return ''; const t = (E.BAT_TRAITS[p.trait] || E.PIT_TRAITS[p.trait]); return `<div class="dim" style="font-size:18px;line-height:1.5">${t.name}: ${t.desc}</div>`; }
 const tierOf = p => p.tier || 'C';
 const ROLE = ['SP', 'RP', 'CL'];
+const itemBadge = t => `<span class="tb tier-${t}" title="${E.TIERS[t].name}">${t}</span>`;
 const tierBadge = p => `<span class="tb tier-${tierOf(p)}" title="${E.TIERS[tierOf(p)].name}">${tierOf(p)}</span>`;
 function moodChip(p) {
   if (!p || p.mor == null) return '';
@@ -444,6 +445,7 @@ function showHelp() {
   <p><span class="y">DICE TRICKS:</span> one-use items. Carry ${E.TRICK_MAX}. Arm one in the decision panel. Some fire right away (Rally Horn, Hidden Ball, Ice Bucket, Game Film).</p>
   <p><span class="y">MANAGERS:</span> pick one at the start of a run. Each bends one rule. More unlock through achievements, along with new relics and tricks.</p>
   <p><span class="y">CURSED RELICS</span> are cheap and strong, with a catch. Read the fine print.</p>
+  <p><span class="y">ITEM RARITY:</span> relics and tricks come <span style="color:var(--tC)">COMMON</span>, <span style="color:var(--tU)">UNCOMMON</span>, <span style="color:var(--tR)">RARE</span> and <span style="color:var(--tL)">LEGENDARY</span>. Rare items start showing up around game 3, Legendary around game 7, and the odds keep climbing the deeper you go.</p>
   <p><span class="y">SCORES:</span> stats are 5E-style scores. 10 is average, 20 is the max. Every 2 points over 10 is +1 to the roll (12 = +1, 14 = +2).</p>
   <p><span class="y">DICE GROW:</span> Power, Speed and Movement dice go d4, d6, d8, d10, d12, 2d8. Commons start on a d4, Legends on a d10. Coaches in the shop and level-ups make them bigger.</p>
   <p><span class="y">LEVELS:</span> players earn XP for playing, winning, homers and crits. Every level-up is a point: +1 to a score, or (every 3rd level) a bigger die. Proficiency goes +2, +3, +4 at levels 1, 5, 9. Spend points in the clubhouse.</p>
@@ -982,7 +984,7 @@ async function takeStopUI(id) {
   snd('buy'); saveRun();
   if (r.event) return screenEvent();
   if (r.dealer) {
-    await new Promise(res => { const m = modal(`<h2>TRICK DEALER</h2><p class="dim">Pick one. You can carry ${E.TRICK_MAX}.</p>${r.dealer.map((k, i) => `<button class="btn" data-dl="${i}">${E.TRICKS[k].name}<small>${E.TRICKS[k].desc}</small></button>`).join('')}<button class="btn warn" id="x">NO THANKS</button>`, mm => {
+    await new Promise(res => { const m = modal(`<h2>TRICK DEALER</h2><p class="dim">Pick one. You can carry ${E.TRICK_MAX}.</p>${r.dealer.map((k, i) => `<button class="btn" data-dl="${i}">${itemBadge(E.TRICKS[k].tier)}${E.TRICKS[k].name}<small>${E.TRICKS[k].desc}</small></button>`).join('')}<button class="btn warn" id="x">NO THANKS</button>`, mm => {
       $$('[data-dl]', mm).forEach(b => b.onclick = () => { if (!E.takeDealer(run, +b.dataset.dl)) { snd('bad'); return; } snd('buy'); closeModal(mm); res(); });
       $('#x', mm).onclick = () => { run.dealer = null; closeModal(mm); res(); };
     }); });
@@ -1014,7 +1016,7 @@ function showMap() {
 function tricksHTML() {
   const T = run.tricks || [];
   return `<div class="sec" id="trickhead"><h2>DICE TRICKS ${T.length}/${E.TRICK_MAX}</h2><span class="dim" style="font-size:18px">ONE USE EACH, DURING A GAME</span></div>
-    <div class="px">${T.length ? T.map(k => `<div style="margin-bottom:6px"><span class="chip t">${E.TRICKS[k].name}</span><span class="dim" style="font-size:18px"> ${E.TRICKS[k].side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}: ${E.TRICKS[k].desc}</span></div>`).join('') : '<span class="dim">None yet. Buy them in the shop or visit the Trick Dealer.</span>'}</div>`;
+    <div class="px">${T.length ? T.map(k => `<div style="margin-bottom:6px">${itemBadge(E.TRICKS[k].tier)}<span class="chip t">${E.TRICKS[k].name}</span><span class="dim" style="font-size:18px"> ${E.TRICKS[k].side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}: ${E.TRICKS[k].desc}</span></div>`).join('') : '<span class="dim">None yet. Buy them in the shop or visit the Trick Dealer.</span>'}</div>`;
 }
 function levelHTML() {
   const club = run.lineup.concat(run.pitchers).filter(p => (p.ap || 0) + (p.dp || 0) > 0);
@@ -1072,7 +1074,7 @@ function screenClub() {
     <div class="px"><span class="chip t">STEAL</span>${Object.keys(E.PLAYS).map(k => { const have = E.hasPlay(run, k); return `<span class="chip ${have ? 't' : 'lockd'}">${have ? '' : 'LOCKED '}${E.PLAYS[k].name}</span>`; }).join('')}</div>
     ${tricksHTML()}
     <div class="sec" id="relichead"><h2>RELICS ${run.relics.length}/${E.relicSlots(run)}</h2><span class="dim" style="font-size:18px">${E.relicSlots(run) < 5 ? '+1 SLOT EVERY 3 WINS' : 'MAX SLOTS'}</span></div>
-    <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px"><span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
+    <div class="px">${run.relics.map(id => `<div style="margin-bottom:6px">${itemBadge(E.RELICS[id].tier)}<span class="chip">${E.RELICS[id].name}</span><span class="dim" style="font-size:18px"> ${E.RELICS[id].desc}</span></div>`).join('')}</div>
     ${moraleHTML()}
     ${levelHTML()}
     <button class="btn gold auto" id="auto">AUTO LINEUP<small>best order, positions and pitching roles</small></button>
@@ -1153,13 +1155,13 @@ function itemCard(it, i, kind, free) {
   const price = free ? '<span class="g">FREE</span>' : `<span class="price">$${it.price}</span>`;
   const afford = free || run.gold >= it.price;
   let body = '';
-  if (it.t === 'relic') { const r = E.RELICS[it.id]; body = `<div class="nm ${r.curse ? 'r' : 'y'}">${r.name}</div><div class="d">${r.desc}</div>`; }
+  if (it.t === 'relic') { const r = E.RELICS[it.id]; body = `<div class="nm ${r.curse ? 'r' : 'y'}">${itemBadge(r.tier)}${r.name}</div><div class="d">${r.desc}</div>`; }
   else if (it.t === 'train') { const t = E.TRAINING[it.id]; body = `<div class="nm c">${t.name}</div><div class="d">${t.desc}</div>`; }
   else if (it.t === 'gold') { body = `<div class="nm y">CASH $${it.amt}</div><div class="d">Pocket the money.</div>`; }
-  else if (it.t === 'trick') { const t = E.TRICKS[it.id]; body = `<div class="nm g">${t.name}</div><div class="kind">DICE TRICK &middot; ${t.side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}</div><div class="d">${t.desc}</div>`; }
+  else if (it.t === 'trick') { const t = E.TRICKS[it.id]; body = `<div class="nm g">${itemBadge(t.tier)}${t.name}</div><div class="kind">DICE TRICK &middot; ${t.side === 'bat' ? 'AT BAT' : 'ON THE MOUND'}</div><div class="d">${t.desc}</div>`; }
   else if (it.t === 'play') { const pl = E.PLAYS[it.id]; body = `<div class="nm g">${pl.name}</div><div class="kind">PLAYBOOK CARD</div><div class="d">${pl.desc}</div>`; }
   else { const p = it.p; body = `<div class="row" style="gap:6px"><img class="pt" src="${portrait(p)}" alt=""><div class="info" style="min-width:0"><div class="nm">${p.name}</div><div class="kind">${tierBadge(p)}${p.kind === 'bat' ? (p.pos || '') + ' HITTER' : p.kind.toUpperCase()} <span class="y">${E.ovr(p)}</span></div></div></div>${statsHTML(p)}<div>${traitChip(p)}</div>`; }
-  const tcls = it.p ? 'tier-' + tierOf(it.p) : '';
+  const tcls = it.p ? 'tier-' + tierOf(it.p) : it.t === 'relic' ? 'tier-' + E.RELICS[it.id].tier : it.t === 'trick' ? 'tier-' + E.TRICKS[it.id].tier : '';
   const hold = kind === 'shop' && !it.sold ? `<button class="btn sm hold ${it.held ? 'on' : ''}" data-hold="${i}">${it.held ? 'HELD' : 'HOLD'}<small>${it.held ? (it.heldFor ? 'held ' + it.heldFor + ' game' + (it.heldFor > 1 ? 's' : '') + ', ' : '') + '+$1 a game' : 'save for later'}</small></button>` : '';
   return `<div class="card ${tcls} ${free ? 'pick' : ''} ${it.sold ? 'sold' : ''} ${it.held ? 'held' : ''}"><div style="flex:1;display:flex;flex-direction:column;gap:5px">${body}</div><button class="btn sm ${afford ? (free ? 'gold' : '') : ''}" ${afford ? '' : 'disabled'} ${attr}>${free ? 'TAKE IT' : (it.sold ? 'SOLD' : 'BUY ' + price)}</button>${hold}</div>`;
 }
@@ -1735,8 +1737,8 @@ function screenCollection() {
     <div class="top"><h2 class="sp">COLLECTION</h2><button class="btn sm" id="back">BACK</button></div>
     <p class="dim">Everything in Hit Points. Found means it showed up on your team or you faced it.</p>
     ${sec('MANAGERS', 'mgr', Object.keys(M), k => card('mgr', k, M[k].name, M[k].desc, M[k].ach))}
-    ${sec('RELICS', 'relic', Object.keys(R), k => card('relic', k, R[k].name, R[k].desc, R[k].ach, R[k].curse ? ' <span class="r">CURSED</span>' : ''))}
-    ${sec('DICE TRICKS', 'trick', Object.keys(T), k => card('trick', k, T[k].name, T[k].desc, T[k].ach))}
+    ${sec('RELICS', 'relic', Object.keys(R).sort((a, b) => 'CURL'.indexOf(R[a].tier) - 'CURL'.indexOf(R[b].tier)), k => card('relic', k, R[k].name, R[k].desc, R[k].ach, ' ' + itemBadge(R[k].tier) + (R[k].curse ? ' <span class="r">CURSED</span>' : '')))}
+    ${sec('DICE TRICKS', 'trick', Object.keys(T).sort((a, b) => 'CURL'.indexOf(T[a].tier) - 'CURL'.indexOf(T[b].tier)), k => card('trick', k, T[k].name, T[k].desc, T[k].ach, ' ' + itemBadge(T[k].tier)))}
     ${sec('BOSS SKILLS', 'boss', Object.keys(B), k => card('boss', k, B[k].name, B[k].tag + ' Teams: ' + Object.keys(E.TEAM_BOSS).filter(t => E.TEAM_BOSS[t] === k).join(', ') + '.', null))}
   </div>`);
   $('#back').onclick = () => { snd('click'); screenTitle(); };
