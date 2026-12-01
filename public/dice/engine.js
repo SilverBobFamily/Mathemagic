@@ -1308,15 +1308,15 @@ function teamMods(G, key, role, x) {
 }
 
 const APPR_BAT = {
-  normal:  { name: 'NORMAL',  hint: 'Balanced', dice: 'straight up' },
-  contact: { name: 'CONTACT', hint: 'Fewer K, sac flies', dice: '+2 swing, Power die -1' },
-  power:   { name: 'POWER',   hint: 'More HR, more K', dice: 'Power die ADV, -2 swing' },
-  patient: { name: 'PATIENT', hint: 'Work a walk', dice: 'pitcher -2 Control, -1 swing' },
+  normal:  { name: 'NORMAL',  hint: 'Balanced', dice: 'straight up', tag: 'straight up' },
+  contact: { name: 'CONTACT', hint: 'Fewer K, sac flies', dice: '+2 swing, Power die -1', tag: 'safer, less pop' },
+  power:   { name: 'POWER',   hint: 'More HR, more K', dice: 'Power die ADV, -2 swing', tag: 'more pop, more K\'s' },
+  patient: { name: 'PATIENT', hint: 'Work a walk', dice: 'pitcher -2 Control, -1 swing', tag: 'draws walks' },
 };
 const APPR_PIT = {
-  normal: { name: 'NORMAL', hint: 'Balanced', dice: 'straight up' },
-  attack: { name: 'ATTACK', hint: 'More K, more HR', dice: '+2 Stuff, Move die -1' },
-  nibble: { name: 'NIBBLE', hint: 'Walks, soft contact', dice: 'Move die +1, -2 Control' },
+  normal: { name: 'NORMAL', hint: 'Balanced', dice: 'straight up', tag: 'straight up' },
+  attack: { name: 'ATTACK', hint: 'More K, more HR', dice: '+2 Stuff, Move die -1', tag: 'more K\'s, more pop' },
+  nibble: { name: 'NIBBLE', hint: 'Walks, soft contact', dice: 'Move die +1, -2 Control', tag: 'less pop, more walks' },
 };
 
 function ctxFor(G, side, o) {
