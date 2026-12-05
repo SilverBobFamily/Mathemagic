@@ -29,7 +29,7 @@ const DIE_MAX = 5;
 const scoreOf = r => Math.max(1, Math.min(20, Math.floor(10 + (r - 50) / 10)));
 const modOf = r => Math.floor((scoreOf(r) - 10) / 2);
 const profOf = lvl => 2 + Math.floor(((lvl || 1) - 1) / 4);
-const BASE_AC = 12, BASE_DC = 7, WHIFF = 8, HR_AT = 6, DBL_AT = 4, TRIPLE_SPD = 7, STRETCH_SPD = 5;
+const BASE_AC = 16, BASE_DC = 7, WHIFF = 12, HR_AT = 5, DBL_AT = 3, TRIPLE_SPD = 7, STRETCH_SPD = 5;
 function d20Fixed(n) { const a = [0]; for (let k = 1; k <= 20; k++) a.push(k === n ? 1 : 0); return a; }
 function d20Pmf(adv, dis) {
   const a = [0];
@@ -181,10 +181,10 @@ const BAT_TRAITS = {
   slugger: { name: 'Slugger',   desc: 'Rerolls 1s on the Power die' },
   burner:  { name: 'Burner',    desc: 'Speed die +1 size, takes extra bases' },
   eagle:   { name: 'Eagle Eye', desc: '+2 Eye: pitchers need 2 more on Control' },
-  contact: { name: 'Bat Ctrl',  desc: 'Strikes out only on a miss by 10+' },
+  contact: { name: 'Bat Ctrl',  desc: `Strikes out only on a miss by ${WHIFF + 1}+` },
 };
 const PIT_TRAITS = {
-  fireball:  { name: 'Fireball',  desc: 'Batters strike out on a miss by 7+' },
+  fireball:  { name: 'Fireball',  desc: `Batters strike out on a miss by ${WHIFF - 2}+` },
   sinker:    { name: 'Sinker',    desc: 'Movement die +1 size, more double plays' },
   workhorse: { name: 'Workhorse', desc: '+4 stamina' },
   closer:    { name: 'Closer',    desc: '+2 Stuff in the 9th inning' },
@@ -193,7 +193,7 @@ const PIT_TRAITS = {
 const RELICS = {
   pine_tar:    { name: 'Pine Tar',        price: 5, desc: '+1 to every swing roll.',                         fx: (m, r) => { if (r === 'bat') m.swing += 1; } },
   radar_gun:   { name: 'Radar Gun',       price: 5, desc: 'Your pitchers: +1 Stuff.',                           fx: (m, r) => { if (r === 'pit') m.ac += 1; } },
-  corked_bat:  { name: 'Corked Bat',      price: 6, desc: 'Power die +1 size. Strike out on a miss by 7+.',  fx: (m, r) => { if (r === 'bat') { m.pdie += 1; m.whiff -= 2; } } },
+  corked_bat:  { name: 'Corked Bat',      price: 6, desc: `Power die +1 size. Strike out on a miss by ${WHIFF - 2}+.`,  fx: (m, r) => { if (r === 'bat') { m.pdie += 1; m.whiff -= 2; } } },
   eye_black:   { name: 'Eye Black',       price: 5, desc: '+2 Eye: enemy pitchers need 2 more on Control.',  fx: (m, r) => { if (r === 'bat') m.eyeR += 2; } },
   gold_glove:  { name: 'Golden Glove',    price: 6, desc: 'Every enemy hit loses 1 damage.',                 fx: (m, r) => { if (r === 'pit') m.dmgRed += 1; } },
   steal_signs: { name: 'Steal Signs',     price: 5, desc: '+3 to steal and bunt rolls.',                     fx: (m, r) => { if (r === 'bat') m.stealR += 3; } },
@@ -237,7 +237,7 @@ const QUIRKS = {
   speed:    { name: 'Speed Demons',   desc: 'Speed die +1 size, take extra bases.',  fx: (m, r) => { if (r === 'bat') { m.sdie += 1; m.spd += 15; } } },
   lockdown: { name: 'Lockdown Pen',   desc: 'Relievers +2 Stuff.',                      fx: (m, r, x) => { if (r === 'pit' && x.pitcher.kind === 'rp') m.ac += 2; } },
   tight_d:  { name: 'Tight Defense',  desc: 'Your hits lose 1 damage.',              fx: (m, r) => { if (r === 'pit') m.dmgRed += 1; } },
-  contact:  { name: 'Contact Club',   desc: '+1 swing, strike out only on a miss by 10+.', fx: (m, r) => { if (r === 'bat') { m.swing += 1; m.whiff += 1; } } },
+  contact:  { name: 'Contact Club',   desc: `+1 swing, strike out only on a miss by ${WHIFF + 1}+.`, fx: (m, r) => { if (r === 'bat') { m.swing += 1; m.whiff += 1; } } },
   hot:      { name: 'Hot Streak',     desc: '+1 swing, +1 Eye.',                     fx: (m, r) => { if (r === 'bat') { m.swing += 1; m.eyeR += 1; } } },
   clutchy:  { name: 'Ice Veins',      desc: '+2 swing with runners in scoring position.', fx: (m, r, x) => { if (r === 'bat' && x.risp) m.swing += 2; } },
 };
@@ -443,7 +443,7 @@ function addTrick(run, id) { run.tricks = run.tricks || []; if (run.tricks.lengt
 const MANAGERS = {
   grinder:   { name: 'THE GRINDER',     desc: '+1 CLUTCH every game.' },
   gambler:   { name: 'THE GAMBLER',     desc: 'A free Lucky Penny every game. Start with $0.' },
-  basher:    { name: 'THE BASHER',      ach: 'first_hr', desc: 'Every hitter\'s Power die +1 size. Strike out on a miss by 7+.' },
+  basher:    { name: 'THE BASHER',      ach: 'first_hr', desc: `Every hitter's Power die +1 size. Strike out on a miss by ${WHIFF - 1}+.` },
   magician:  { name: 'THE MAGICIAN',    ach: 'nat20',    desc: 'Your hitters crit on 19-20. Start with a Weighted Die.' },
   shrink:    { name: 'THE SHRINK',      ach: 'inspire',  desc: 'Everyone starts every game at least LOCKED IN: Inspiration for days.' },
   scout:     { name: 'THE SCOUT',       ach: 'sign',     desc: 'Shops show 2 more players, with more Rares and Legends.' },
@@ -877,12 +877,12 @@ function makeTradeTeam(seed, teamKey) {
 }
 const TV = { C: 0, U: 2, R: 4, L: 8 };
 const tradeValue = p => ovr(p) + TV[p.tier || 'C'];
-function makeTradeOffers(run) {
-  const h = run, offers = [];
+function makeTradeOffers(run, n, hh) {
+  const h = hh || run, offers = [];
   const teams = Object.keys(TEAMS).filter(k => k !== run.team && k !== run.schedule[run.stage]);
   const used = new Set();
   TAKEN = rosterNames(run);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < (n || 2); i++) {
     const isBat = chance(h, 0.7), arr = isBat ? run.lineup : run.pitchers;
     let idx = ri(h, 0, arr.length - 1); if (used.has(isBat + ':' + idx)) idx = (idx + 1) % arr.length; used.add(isBat + ':' + idx);
     const mine = arr[idx], delta = ri(h, -3, 6), tier = rollTier(h, 0.3);
@@ -922,7 +922,7 @@ function oppFor(run) {
   const st = run.stage, cfg = cfgOf(run), endless = isEndless(run);
   const h = { rs: hashSeed(run.seed, 100 + st) };
   const boss = endless ? (st % 5 === 4) : st >= 8;
-  let S = endless ? 44 + st * 2.0 + (boss ? 3 : 0) : 44 + st * 2.1 + (boss ? 1 : 0) + (st === 11 ? 2 + cfg.wsBoost : 0);
+  let S = endless ? 44 + st * 2.0 + (boss ? 3 : 0) : 49 + st * 3.0 + (boss ? 1 : 0) + (st === 11 ? 2 + cfg.wsBoost : 0);
   S += cfg.oppBoost - 1; // tiers add ~3 on average; boss skills carry the rest
   let key = run.schedule[st];
   if (!key) { const keys = Object.keys(TEAMS).filter(k => k !== run.team); key = keys[Math.abs(hashSeed(run.seed, 777 + st)) % keys.length]; }
@@ -1496,18 +1496,18 @@ function abNeeds(S) {
   if (S.fixed) return { hit: S.fixed + S.swing >= S.ac ? 1 : 21, k: S.fixed + S.swing <= S.ac - S.whiff ? 20 : 0, fixed: S.fixed, ctl: clamp(S.dc - S.ctl, 2, 20), adv: false, dis: false, pAdv: S.pAdv, insp: S.insp, pdie: S.pdie, mdie: S.mdie, dmg: S.dmg + 1, hrAt: S.hrAt, critAt: S.critAt };
   return {
     critAt: S.critAt,
-    hit: clamp(S.ac - S.swing, 2, 20),            // solid contact on this or better (a 20 always connects)
-    k: clamp(Math.max(S.autoK || 1, S.ac - S.whiff - S.swing), 1, 19),    // strikeout on this or lower (a 1 always whiffs)
+    hit: Math.min(clamp(S.ac - S.swing, 2, 20), S.critAt), // a hit on this or better (a crit always connects)
+    k: Math.min(clamp(Math.max(S.autoK || 1, S.ac - S.whiff - S.swing), 1, 19), S.critAt - 1),    // strikeout on this or lower (a 1 always whiffs)
     ctl: clamp(S.dc - S.ctl, 2, 20),              // pitcher throws a strike on this or better
     adv: S.sA > 0 && !S.sD, dis: S.sD > 0 && !S.sA, pAdv: S.pAdv, insp: S.insp,
     pdie: S.pdie, mdie: S.mdie, dmg: S.dmg + 1, hrAt: S.hrAt,
   };
 }
-function stealNeed(G) { const s = stealSpec(G); return s ? { need: s.dc - s.mod, die: DIE_NAME[s.sd], third: s.i === 1 } : null; }
+function stealNeed(G) { const s = stealSpec(G); return s ? { need: clamp(s.dc - s.mod, 2, 20), die: DIE_NAME[s.sd], third: s.i === 1 } : null; }
 function buntNeed(G) { const s = buntSpec(G); return { need: clamp(s.dc - s.mod, 2, 20) }; }
 const advOf = (a, d) => [a > 0 && d === 0, d > 0 && a === 0];
-/* damage after contact -> hit type. D <= 0 is a hard-hit out. */
-function hitFromDamage(D, S) { return D <= 0 ? 'HO' : D >= S.hrAt ? 'HR' : D >= DBL_AT ? '2B' : '1B'; }
+/* damage after a hit -> how far it goes. Beating the swing target is always at least a single. */
+function hitFromDamage(D, S) { return D >= S.hrAt ? 'HR' : D >= DBL_AT ? '2B' : '1B'; }
 /* exact outcome distribution: the odds on the buttons are the real odds */
 function abDist(S) {
   const out = { BB: 0, K: 0, WO: 0, HO: 0, '1B': 0, '2B': 0, '3B': 0, HR: 0 };
@@ -1537,7 +1537,7 @@ function probs(G, side, o) {
 }
 /* roll it for real, keeping every die for the box score */
 function rollAB(G, S) {
-  const R = { ctl: [], dc: S.dc, ctlMod: S.ctl, ac: S.ac, swingMod: S.swing, whiff: S.whiff, dmgMod: S.dmg + 1, pdie: S.pdie, mdie: S.mdie, sdie: S.sdie, hrAt: S.hrAt, notes: S.notes.slice() };
+  const R = { critAt: S.critAt, ctl: [], dc: S.dc, ctlMod: S.ctl, ac: S.ac, swingMod: S.swing, whiff: S.whiff, dmgMod: S.dmg + 1, pdie: S.pdie, mdie: S.mdie, sdie: S.sdie, hrAt: S.hrAt, notes: S.notes.slice() };
   const [ca, cd] = advOf(S.cA, S.cD);
   let misses = 0;
   for (let i = 0; i < 2; i++) {
@@ -1721,7 +1721,13 @@ function nextPA(G, settingsMode) {
     const tired = pa.gas <= 0, risp = !!(G.bases[1] || G.bases[2]);
     const close = Math.abs(G.score.us - G.score.opp) <= 2;
     pa.canPull = G.t.us.pi < G.t.us.pitchers.length - 1;
-    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && ((close && (risp || (G.inn >= 9 && runners))) || (tired && pa.canPull)));
+    // a tired arm asks once when he runs out of gas and once more if he's badly winded, not every batter
+    G.tiredAsk = G.tiredAsk || {};
+    const tk = pit.id + (pa.gas <= -3 ? ':2' : ':1');
+    const tiredAsk = tired && pa.canPull && !G.tiredAsk[tk];
+    pa.decision = settingsMode === 'full' || (settingsMode === 'key' && ((close && (risp || (G.inn >= 9 && runners))) || tiredAsk));
+    if (settingsMode === 'key' && tiredAsk) G.tiredAsk[tk] = true;
+    if (settingsMode === 'key' && tired && pa.canPull && pa.gas < -4 && !pa.decision) pa.autoPull = true;
     pa.big = close && risp && G.inn >= 9;
     pa.mix = mixNow(G, 'us', pit);
     pa.canIBB = !G.bases[0] && (G.bases[1] || G.bases[2]) && hasPlay(G, 'ibb');
@@ -2160,6 +2166,11 @@ function finishGame(run, G) {
   heldItems(run).forEach(x => { x.price += 1; x.heldFor = (x.heldFor || 0) + 1; });
   run.shop = makeShop(run);
   if (run.mode === 'trade') run.trades = makeTradeOffers(run);
+  else {
+    // every so often another club calls with one offer; it's gone after the next game
+    const ht = { rs: hashSeed(run.seed, 9100 + run.stage) };
+    run.trades = run.stage >= 1 && chance(ht, 0.3) ? makeTradeOffers(run, 1, ht) : null;
+  }
   if (!run.map) maybeEvent(run);
   return info;
 }
