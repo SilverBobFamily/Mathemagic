@@ -440,7 +440,7 @@ let confirmNew = false;
 
 function showHelp() {
   modal(`<h2>HOW TO PLAY</h2><div class="help">
-  <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls a d20. The button tells you what he needs: his CON and level against the pitcher's STUFF and level. Make it and the ball is struck hard. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 is a CRIT: double the Power dice.<br>3. <span class="c">DAMAGE</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (3 can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run. 0 or less is a hard-hit out.</p>
+  <p><span class="y">THE DICE:</span> every at-bat is up to three rolls.<br>1. <span class="c">CONTROL</span>: the pitcher rolls d20 + CTL vs DC ${E.BASE_DC} + the hitter's EYE. Miss twice and it's a walk.<br>2. <span class="c">SWING</span>: the hitter rolls a d20. The button tells you what he needs: his CON and level against the pitcher's STUFF and level. Make it and it's a HIT, every time. Miss by ${E.WHIFF}+ and it's a strikeout. Anything in between is weak contact and an out. A natural 20 (or the crit range, usually 17+ late) is a CRIT: always a hit, with double Power dice.<br>3. <span class="c">HOW FAR</span>: Power die + POW + 1, minus the pitcher's Movement die and the defense's glove. ${E.DBL_AT - 1} or less is a single (${E.DBL_AT - 1} can stretch into a double on a Speed die of ${E.STRETCH_SPD}+), ${E.DBL_AT}-${E.HR_AT - 1} a double (a Speed die of ${E.TRIPLE_SPD}+ makes it a triple), ${E.HR_AT}+ a home run.</p>
   <p><span class="y">SEASON MAP:</span> before every game, pick one off-day stop: Big Shop, Off Day, Training Camp, Mystery, Trick Dealer or the Bookie. Some games can be played as an ELITE: tougher, but +$5, an extra relic and XP. </p>
   <p><span class="y">BOSS SKILLS:</span> every team has one: Sign Stealers, The Shift, Flamethrowers, Lucky Charms, Aces, Mashers, Grinders or Comeback Kids. It's level 1 in the regular season, level 2 in rivalry and Elite games, then 3, 4, 5 and 6 through the playoffs.</p>
   <p><span class="y">DICE TRICKS:</span> one-use items. Carry ${E.TRICK_MAX}. Arm one in the decision panel. Some fire right away (Rally Horn, Hidden Ball, Ice Bucket, Game Film).</p>
@@ -507,8 +507,9 @@ async function cloudPush(force) {
     const data = { v: 1, meta, run: store.get('ddice.run', null), settings, at: Date.now() };
     const r = await fetch('/api/hp/save', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: cl.code, data }) });
     if (!r.ok) throw new Error('save ' + r.status);
+    if (!meta.cloud) return false; // turned off while it synced
     meta.cloud.at = Date.now(); meta.cloud.err = null; saveMeta(); return true;
-  } catch (e) { meta.cloud.err = String(e.message || e); saveMeta(); return false; }
+  } catch (e) { if (meta.cloud) { meta.cloud.err = String(e.message || e); saveMeta(); } return false; }
 }
 async function cloudPull(code) {
   const r = await fetch('/api/hp/save?code=' + encodeURIComponent(code));
@@ -567,7 +568,7 @@ const INTRO = [
   { h: 'WELCOME, SKIPPER', t: 'I\'m Coach Sparky. You run the ballclub. The players play. You make the calls that win or lose it.', art: 'field' },
   { h: 'ONE SEASON PER RUN', t: '8 games against your league. Then the playoffs: Wild Card, Division Series, League Championship, World Series. Lose 3 games and you\'re fired.', art: 'season' },
   { h: 'CALL THE PLAY', t: 'When runners get on, the sim stops and asks you. Swing for power, bunt, steal, yank your pitcher. Every button shows the real odds.', art: 'odds' },
-  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. The hitter rolls a d20 against the pitcher\'s Stuff. Make contact and his Power die fights the pitcher\'s Movement die. Natural 20? Crit.', art: 'dice' },
+  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. The hitter rolls a d20 against the pitcher\'s Stuff. Beat the number and it\'s a hit. Then his Power die fights the pitcher\'s Movement die to see how far it goes. Natural 20? Crit.', art: 'dice' },
   { h: 'LEVEL UP', t: 'Players earn XP every game. Level-ups raise a score or grow a die: d4, d6, d8, d10, d12, 2d8. Coaches in the shop grow dice too.', art: 'ladder' },
   { h: 'START SMALL, GET BIG', t: 'You start with a thin playbook and 2 relic slots. Win games, earn gold, buy new signs, relics and free agents. Every run earns Fans to unlock new modes in the Front Office.', art: 'relics' },
 ];
@@ -625,6 +626,8 @@ function tip(id, html, sel) {
   if (meta.tipsOff || meta.tips[id]) return Promise.resolve();
   const target = sel ? $(sel) : null;
   if (sel && !target) return Promise.resolve();
+  // never cover an open popup; the tip comes back next time
+  if ([...document.querySelectorAll('.modal')].some(m => !m.classList.contains('coach-ov'))) return Promise.resolve();
   return new Promise(res => {
     let spot = target;
     if (spot && spot.closest('.sticky')) spot = spot.closest('.sticky');
@@ -883,7 +886,7 @@ function screenRelicPick(team, seed, line) {
 
 /* ---------- trade desk ---------- */
 function tradeDeskHTML(opp) {
-  if (run.mode !== 'trade') return '';
+  if (run.mode !== 'trade' && !(run.trades || []).some(o => !o.done)) return '';
   const offers = (run.trades || []).map((o, i) => {
     const mine = E.playerAt(run, o.slot);
     if (o.done || !mine || mine.id !== o.give) return '';
@@ -893,6 +896,7 @@ function tradeDeskHTML(opp) {
       <div class="tlabel g">YOU GET${o.gold ? ' + $' + o.gold : ''}</div>${playerRow(o.get, o.slot < 9 ? (o.get.pos || E.POS[o.slot]) : ROLE[o.slot - 9])}
       <div class="grid2"><button class="btn" data-tno="${i}">PASS</button><button class="btn go" data-tyes="${i}">ACCEPT</button></div></div>`;
   }).join('');
+  if (run.mode !== 'trade') return offers ? `<div class="sec" id="tradehead"><h2>TRADE OFFER</h2><span class="dim" style="font-size:18px">GONE AFTER THE NEXT GAME</span></div>${offers}` : '';
   const used = run.oppTraded === run.stage;
   return `<div class="sec" id="tradehead"><h2>TRADE DESK</h2></div>
     ${offers || '<p class="dim" style="font-size:18px">No calls right now. More come after every game.</p>'}
@@ -1198,6 +1202,7 @@ async function placeItem(it) {
     const slot = await chooseSlot({ train: it.id }); if (slot == null) return false;
     const ok = E.applyTraining(run, it.id, slot);
     if (ok && E.TRAINING[it.id].die) unlock('die_up');
+    if (!ok) { snd('bad'); modal(`<h2>CAN'T DO IT</h2><p>${E.playerAt(run, slot).name} is already maxed out there. Pick someone else.</p><button class="btn go" id="x">OK</button>`, m => { $('#x', m).onclick = () => closeModal(m); }); }
     return ok;
   }
   return false;
@@ -1216,7 +1221,7 @@ function chooseSlot(o) {
     const p = o.player, tr = o.train ? E.TRAINING[o.train] : null;
     const kind = p ? (p.kind === 'bat' ? 'bat' : 'pit') : tr.kind;
     const bn = run.bench || [], open = p && bn.length < E.BENCH_MAX ? [12 + bn.length] : [];
-    const slots = kind === 'bat' ? [0, 1, 2, 3, 4, 5, 6, 7, 8].concat(bn.map((_, i) => 12 + i), open) : [9, 10, 11];
+    const slots = kind === 'bat' ? [0, 1, 2, 3, 4, 5, 6, 7, 8].concat(bn.map((_, i) => 12 + i), open) : kind === 'any' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].concat(bn.map((_, i) => 12 + i)) : [9, 10, 11];
     const head = p ? `<h3>REPLACE WHO?</h3>${playerRow(p, 'NEW', { cls: 'sel' })}` : `<h3>${tr.name.toUpperCase()}: WHO TRAINS?</h3><p class="dim">${tr.desc}</p>`;
     const m = modal(`<h2>${p ? 'SIGN' : 'TRAIN'}</h2>${head}<div style="display:flex;flex-direction:column;gap:5px">${slots.map(s => { const q = E.playerAt(run, s); if (!q) return `<button class="btn" data-s="${s}">EMPTY BENCH SPOT<small>add him to the bench</small></button>`; return playerRow(q, s < 9 ? posLabel(q, s) : s < 12 ? ROLE[s - 9] : 'BN', { attr: `data-s="${s}"` }); }).join('')}</div><button class="btn warn" id="x">CANCEL</button>`);
     $$('[data-s]', m).forEach(b => b.onclick = () => { closeModal(m); res(+b.dataset.s); });
@@ -1334,7 +1339,7 @@ function askDecision(G, pa) {
       const pline = `<div class="pline"><span class="plab">${bat ? 'SIT ON' : 'THROW'}</span>${bat ? `<button class="btn sm ${!guess ? 'on' : ''}" data-pk="">NONE<small>no guess</small></button>` : ''}${prow}</div><div class="phint">${bat ? (known ? E.mixStyle(pa.pitcher) + (mix.tells && mix.tells.length ? ' &middot; <span class="y">' + mix.tells.join('. ') + '</span>' : '') + '. Right: ADV. Wrong: -2.' : 'Mix unknown until you see him twice. Right: ADV. Wrong: -2.') : 'They guess off your mix. A WEAK pitch (under ' + E.WEAK_PITCH + '%) is -1 Stuff.'}</div>`;
       let h = `<div class="panel ${pa.big ? 'bigspot' : ''}">${pa.big ? '<div class="bigtag">BIG SPOT</div>' : ''}<div class="row"><h3 class="sp">${bat ? 'YOU ARE UP: ' + pa.batter.name : 'ON THE MOUND: ' + pa.pitcher.name}</h3>${pa.canClutch ? `<button class="btn sm ${clutch ? 'on' : ''}" id="cl">CLUTCH x${G.clutch}</button>` : '<span class="dim">NO CLUTCH</span>'}</div>
       <div class="situ">${situation(G)}${tired ? ' <span class="r">ARM IS WINDED!</span>' : ''}</div>
-      <div class="dline"><span>${bat ? 'Roll this or better to hit it hard:' : 'They need this or better:'}</span>${S.notes.length ? ' <span class="r">' + S.notes.join(' ') + '</span>' : ''}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
+      <div class="dline"><span>${bat ? 'Roll this or better for a hit:' : 'They need this or better:'}</span>${S.notes.length ? ' <span class="r">' + S.notes.join(' ') + '</span>' : ''}${iDie ? ` <button class="btn sm ${insp ? 'on' : ''}" id="insp">INSPIRE +d${iDie}</button>` : ''}</div>
 
       ${pline}
       <div class="grid2 appr">${keys.map(k => { const rd = G.bossId === 'signs' ? E.readsOf(G, bat ? 'bat' : 'pit', k) : 0; return `<button class="btn ${k === 'normal' && !rd ? 'go' : ''} ${rd >= 3 ? 'warn' : ''}" data-a="${k}">${apprs[k].name}${rd && !clutch ? `<span class="read">READ ${rd}</span>` : ''}${bigNeed(needs[k], needs.normal, bat, k === 'normal')}<small class="dh">${apprs[k].tag}</small></button>`; }).join('')}</div>`;
@@ -1376,14 +1381,14 @@ function askDecision(G, pa) {
 
     const T = [];
     if (bat) {
-      T.push(['bat', 'Your call, skipper. Each button shows what the d20 needs: <span class="c">HIT ON 11+</span> means roll 11 or better for solid contact. <span class="c">STRIKEOUT ON &le;3</span> means a 3 or lower whiffs. The last line is his Power die against the pitcher\'s Movement die. Arrows show the change from NORMAL: <span class="g">green helps you</span>.', '#panel']);
+      T.push(['bat', 'Your call, skipper. The big number on each button is what the d20 needs for a hit: <span class="c">15+</span> means roll 15 or better. Arrows show the change from NORMAL: <span class="g">green helps you</span>.', '#panel']);
       if (pa.canSteal) T.push(['steal', 'Runner on? <span class="y">STEAL</span> shows what the runner needs on a d20 plus his Speed die. <span class="y">BUNT</span> trades an out to move runners up.', '[data-x="steal"]']);
     } else {
       T.push(['pitch', 'Now you\'re pitching. <span class="y">ATTACK</span> gets strikeouts but serves up homers. <span class="y">NIBBLE</span> avoids damage but walks guys.', '#panel']);
       if (pa.gas <= 0 && pa.canPull) T.push(['tired', 'Your pitcher is <span class="r">gassed</span>. Tired arms get crushed. <span class="y">PULL</span> brings in a fresh reliever. You only have two.', '[data-x="pull"]']);
     }
     if (G.bossId === 'signs') T.push(['boss', 'Boss rules: every call you repeat gets <span class="r">READ</span>. The tag and the odds on each button show it. Switch it up, save CLUTCH for big spots, and burn <span class="y">CHANGE SIGNS</span> when they have you figured out.', '#panel']);
-    T.push(['dice', 'The big number on each button is what the d20 needs to come up for solid contact. Lower is better for you at the plate.', '.dline']);
+    T.push(['dice', 'The big number on each button is what the d20 needs to come up for a hit. Lower is better for you at the plate.', '.dline']);
     T.push([bat ? 'sit' : 'throw', bat ? '<span class="y">SIT ON</span> a pitch: guess right and you roll with ADVANTAGE, guess wrong and it\'s -2. Watch for tells: tired arms throw more fastballs.' : 'Pick the pitch. Their hitter guesses off your mix, so the pitch he throws most is the one they sit on. WEAK pitches are -1 Stuff.', '.pline']);
     if (pa.canPinch) T.push(['pinch', '<span class="y">PINCH HIT</span> swaps in a bench bat for the rest of the game. Lefty vs righty is +1 to the swing.', '[data-x="pinch"]']);
     if (iDie) T.push(['insp', 'This hitter is hot. <span class="y">INSPIRE</span> adds a d' + iDie + ' to his swing, once a game.', '#insp']);
@@ -1432,8 +1437,8 @@ function rollHTML(ev) {
   const R = ev.roll; if (!R) return '';
   const good = ok => `<div class="rverd ${ok ? 'g' : 'r'}">`;
   if (R.kind === 'pickoff') return rrow('PICKOFF', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : ''), R.need + '+') + good(R.ok) + (R.ok ? 'GOT HIM' : 'SAFE') + '</div>';
-  if (R.kind === 'steal') return rrow('STEAL', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : '') + '<span class="rop">+</span>' + face(R.e, '', 'dn'), (R.dc - R.mod) + '+') + good(R.ok) + (R.ok ? 'SAFE!' : 'OUT') + '</div>';
-  if (R.kind === 'check') return rrow(R.cap, face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : '') + (R.e != null ? '<span class="rop">+</span>' + face(R.e, '', 'dn') : ''), Math.max(2, R.need) + '+') + good(R.ok) + R.verd + '</div>';
+  if (R.kind === 'steal') return rrow('STEAL', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : '') + '<span class="rop">+</span>' + face(R.e, '', 'dn'), Math.min(20, Math.max(2, R.dc - R.mod)) + '+') + good(R.ok) + (R.ok ? 'SAFE!' : 'OUT') + '</div>';
+  if (R.kind === 'check') return rrow(R.cap, face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : '') + (R.e != null ? '<span class="rop">+</span>' + face(R.e, '', 'dn') : ''), Math.min(20, Math.max(2, R.need)) + '+') + good(R.ok) + R.verd + '</div>';
   if (R.kind === 'bunt') return rrow('BUNT', face(R.d, R.d === 20 ? 'nat20' : R.d === 1 ? 'nat1' : ''), Math.max(2, R.dc - R.mod) + '+') + good(R.ok) + (R.ok ? 'BUNT DOWN' : 'MISSED IT') + '</div>';
   const L = [], ctlNeed = Math.max(2, Math.min(20, R.dc - R.ctlMod));
   if (R.pitch && E.PITCHES[R.pitch]) { const us = ev.side === 'us', hit = R.guess === R.pitch; L.push(`<div class="pitchl ${R.guess ? (hit === us ? 'g' : 'r') : ''}">${E.PITCHES[R.pitch].name}${R.guess ? (hit ? (us ? ' &middot; YOU SAT ON IT' : ' &middot; HE SAT ON IT') : (us ? ' &middot; FOOLED' : ' &middot; FOOLED HIM')) : ''}</div>`); }
@@ -1441,7 +1446,7 @@ function rollHTML(ev) {
   if (R.code === 'BB') {
     L.push(rrow('PITCHER CONTROL', R.ctl.map(x => face(x.d.n, x.d.n === 1 ? 'nat1' : '')).join(''), ctlNeed + '+'));
   } else if (R.swing) {
-    const need = Math.max(2, Math.min(20, R.ac - R.swingMod));
+    const need = Math.min(Math.max(2, Math.min(20, R.ac - R.swingMod)), R.critAt || 20);
     L.push(rrow(R.ctl.length > 1 ? 'SWING (after a ball)' : 'SWING', d20face(R.swing, R.crit ? 'crit' : '') + (R.insp ? '<span class="rop">+</span>' + face(R.insp, 'insp', 'dn') : ''), need + '+', R.crit ? 'crit' : R.swing.n === 1 ? 'fail' : ''));
   }
   if (R.pow) {
@@ -1456,7 +1461,7 @@ function rollHTML(ev) {
 function rollShort(ev) {
   const R = ev.roll; if (!R || R.kind) return '';
   if (R.code === 'BB') return 'Control: two balls.';
-  return `d20 ${R.swing.n}, needed ${Math.max(2, Math.min(20, R.ac - R.swingMod))}+` + (R.pow ? `, damage ${R.dmg}` : '');
+  return `d20 ${R.swing.n}, needed ${Math.min(Math.max(2, Math.min(20, R.ac - R.swingMod)), R.critAt || 20)}+` + (R.pow ? `, damage ${R.dmg}` : '');
 }
 async function showRoll(ev, sp) {
   const panel = $('#panel'); if (!panel || !ev.roll) return;
@@ -1539,7 +1544,7 @@ function askReroll(G, ev) {
 }
 function askStretch(G, si) {
   return new Promise(res => {
-    $('#panel').innerHTML = `<div class="panel"><div class="row"><h3 class="sp">STRETCH IT?</h3></div><div class="situ">${si.p.name} rounds the bag. Go for ${si.to}?</div><div class="grid2"><button class="btn gold" id="sgo">SEND HIM<span class="bnum">${Math.max(2, si.need)}+</span><small>d20 + ${si.die}. Miss: out.</small></button><button class="btn" id="sno">HOLD<small>take the base</small></button></div></div>`;
+    $('#panel').innerHTML = `<div class="panel"><div class="row"><h3 class="sp">STRETCH IT?</h3></div><div class="situ">${si.p.name} rounds the bag. Go for ${si.to}?</div><div class="grid2"><button class="btn gold" id="sgo">SEND HIM<span class="bnum">${Math.min(20, Math.max(2, si.need))}+</span><small>d20 + ${si.die}. Miss: out.</small></button><button class="btn" id="sno">HOLD<small>take the base</small></button></div></div>`;
     $('#sgo').onclick = () => { snd('click'); res(true); };
     $('#sno').onclick = () => { snd('click'); res(false); };
   });
@@ -1882,8 +1887,9 @@ async function screenLeaderboard(day) {
     if (!r.ok) throw new Error();
     const rows = (await r.json()).rows || [];
     const me = meta.lbName;
-    $('#lb').innerHTML = rows.length ? `<table class="lbt"><tr class="dim"><th>#</th><th>NAME</th><th>W-L</th><th></th></tr>${rows.map((x, i) => `<tr class="${x.name === me ? 'y' : ''}"><td>${i + 1}</td><td>${x.name.replace(/[<>&]/g, '')}</td><td>${x.wins}-${x.losses}</td><td>${x.champ ? '<span class="g">CHAMP</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nobody has finished today\'s Daily Game yet. Be first.</p>';
-  } catch (e) { $('#lb').innerHTML = '<p class="r">Could not load the board. Are you online?</p>'; }
+    const lb = $('#lb'); if (!lb) return; // left the screen while it loaded
+    lb.innerHTML = rows.length ? `<table class="lbt"><tr class="dim"><th>#</th><th>NAME</th><th>W-L</th><th></th></tr>${rows.map((x, i) => `<tr class="${x.name === me ? 'y' : ''}"><td>${i + 1}</td><td>${x.name.replace(/[<>&]/g, '')}</td><td>${x.wins}-${x.losses}</td><td>${x.champ ? '<span class="g">CHAMP</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nobody has finished today\'s Daily Game yet. Be first.</p>';
+  } catch (e) { const lb = $('#lb'); if (lb) lb.innerHTML = '<p class="r">Could not load the board. Are you online?</p>'; }
 }
 
 /* ---------- trophy case ---------- */
