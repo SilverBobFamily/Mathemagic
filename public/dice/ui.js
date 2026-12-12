@@ -567,8 +567,10 @@ const coachImg = () => portrait(COACH, '#b13e53');
 const INTRO = [
   { h: 'WELCOME, SKIPPER', t: 'I\'m Coach Sparky. You run the ballclub. The players play. You make the calls that win or lose it.', art: 'field' },
   { h: 'ONE SEASON PER RUN', t: '8 games against your league. Then the playoffs: Wild Card, Division Series, League Championship, World Series. Lose 3 games and you\'re fired.', art: 'season' },
-  { h: 'CALL THE PLAY', t: 'When runners get on, the sim stops and asks you. Swing for power, bunt, steal, yank your pitcher. Every button shows the real odds.', art: 'odds' },
-  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. The hitter rolls a d20 against the pitcher\'s Stuff. Beat the number and it\'s a hit. Then his Power die fights the pitcher\'s Movement die to see how far it goes. Natural 20? Crit.', art: 'dice' },
+  { h: 'BIG SPOTS', t: 'The sim plays itself until it matters: a close game, runners in scoring position. Then it\'s your call. Each button shows what the d20 needs.', art: 'odds' },
+  { h: 'ROLL FOR IT', t: 'Every at-bat is dice. Roll the number on the button or better and it\'s a hit. Then his Power die fights the pitcher\'s Movement die to see how far it goes. Natural 20? Crit.', art: 'dice' },
+  { h: 'GUESS THE PITCH', t: 'Every pitcher throws fastballs, breaking balls and changeups in his own mix. Sit on one: guess right and you roll two dice and keep the best. Guess wrong and it\'s -2. Face him twice to learn his mix.', art: 'pitch' },
+  { h: 'PUSH YOUR LUCK', t: 'Made an out on your own call? Spend a CLUTCH to re-roll it. Got a single? Send him for two, but if the throw beats him, he\'s out.', art: 'luck' },
   { h: 'LEVEL UP', t: 'Players earn XP every game. Level-ups raise a score or grow a die: d4, d6, d8, d10, d12, 2d8. Coaches in the shop grow dice too.', art: 'ladder' },
   { h: 'START SMALL, GET BIG', t: 'You start with a thin playbook and 2 relic slots. Win games, earn gold, buy new signs, relics and free agents. Every run earns Fans to unlock new modes in the Front Office.', art: 'relics' },
 ];
@@ -578,10 +580,12 @@ function introArt(kind) {
     const pips = []; for (let i = 0; i < 12; i++) pips.push(`<i class="${i >= 8 ? 'po' : ''}"></i>`);
     return `<div class="pips">${pips.join('')}</div><div class="dim" style="font-size:18px;margin-top:6px">8 GAMES &middot; 4 PLAYOFF ROUNDS</div>`;
   }
-  if (kind === 'odds') return `<div class="grid2" style="width:100%"><div class="btn">POWER<small class="odds">K28 BB8<br>H18 HR5</small></div><div class="btn">STEAL 74%<small>to 2nd</small></div></div>`;
-  if (kind === 'dice') return `<div class="rl"><b>SWING</b> <span class="dd"><i class="nat20">20</i></span> <span class="dim">needed 12+</span> <span class="y">CRIT</span></div><div class="rl"><b>DAMAGE</b> d8 <span class="dd"><i>6</i></span>+<span class="dd"><i>5</i></span>+1 &minus; d6 <span class="dd"><i>2</i></span> = <b>10</b></div><div class="rl big g">HOME RUN</div>`;
+  if (kind === 'odds') return `<div style="width:100%;text-align:center"><div class="bigtag">BIG SPOT</div><div class="grid2"><div class="btn go">NORMAL<span class="bnum">15+</span><small class="dh">straight up</small></div><div class="btn">CONTACT<span class="bnum">13+<em class="up">&darr;</em></span><small class="dh">safer, less pop</small></div></div></div>`;
+  if (kind === 'dice') return `<div class="rollp" style="display:flex;flex-direction:column;align-items:center">${rrow('SWING', face(17), '15+')}<div class="rcap">POWER vs MOVEMENT</div><div class="rr">${face(6, '', 'dn')}<span class="rmod">+1</span><span class="rop">&minus;</span>${face(2, 'mv', 'dn')}<span class="rvs">=</span><span class="bneed">5</span></div><div class="rverd g">HOME RUN</div></div>`;
+  if (kind === 'pitch') return `<div class="pline" style="width:100%"><span class="plab">SIT ON</span><button class="btn sm">NONE<small>no guess</small></button><button class="btn sm on">FB<small>60%</small></button><button class="btn sm">BRK<small>25%</small></button><button class="btn sm">CH<small>15%</small></button></div><div class="pitchl g" style="margin-top:8px">FASTBALL &middot; YOU SAT ON IT</div>`;
+  if (kind === 'luck') return `<div class="grid2" style="width:100%"><div class="btn gold">RE-ROLL<small>1 CLUTCH</small></div><div class="btn gold">SEND HIM<span class="bnum">12+</span><small>d20 + d6</small></div></div>`;
   if (kind === 'ladder') return `<div class="dice" style="justify-content:center">${E.DIE_NAME.map(d => `<span class="die">${d}</span>`).join('')}</div>`;
-  return `<div><span class="chip">Pine Tar</span><span class="chip">Rally Cap</span><span class="chip">Corked Bat</span><span class="chip t">Clutch</span></div>`;
+  return `<div><span class="chip">Rally Cap</span><span class="chip">Corked Bat</span><span class="chip">Golden Glove</span><span class="chip t">Lucky Penny</span></div>`;
 }
 function screenIntro(i) {
   const sl = INTRO[i];
